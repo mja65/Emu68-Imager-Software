@@ -25,6 +25,10 @@ function Set-PartitionGridActions {
         if ($Script:GUICurrentStatus.FileBoxOpen -eq $true) {
             return
         }
+        If (-not (($Script:GUICurrentStatus.CurrentWindow -eq 'DiskPartition') -and ($WPF_DP_GPTMBR_GroupBox.Visibility -eq 'Visible'))){
+            return
+            
+        }
         $CurrentTime = (Get-Date)
         $ThrottleIntervalMs = 30 # Adjust this value (e.g., 16ms for ~60 FPS, 30ms for ~30 FPS)
         # Only proceed if enough time has passed since the last update
@@ -34,8 +38,6 @@ function Set-PartitionGridActions {
         
         $Script:GUICurrentStatus.LastMouseMoveUpdateTime = $CurrentTime
                
-        if (($Script:GUICurrentStatus.CurrentWindow -eq 'DiskPartition') -and ($WPF_DP_GPTMBR_GroupBox.Visibility -eq 'Visible')){
-
             # Measure Get-MouseCoordinatesRelativetoWindow
            # $measureResult_GetCoords = Measure-Command {
                 $MouseCoordinates = Get-MouseCoordinatesRelativetoWindow
@@ -135,14 +137,19 @@ function Set-PartitionGridActions {
                     # Write-debug "Action: $($Script:GUICurrentStatus.ActionToPerform) - Too Soon!"
                 }  
             } 
-        }
+        
     })
 
     $WPF_Window_Main.add_MouseLeftButtonDown({
             if ($Script:GUICurrentStatus.FileBoxOpen -eq $true) {
         return
     }
-        if (($Script:GUICurrentStatus.CurrentWindow -eq 'DiskPartition') -and ($WPF_DP_GPTMBR_GroupBox.Visibility -eq 'Visible')){
+    If (-not (($Script:GUICurrentStatus.CurrentWindow -eq 'DiskPartition') -and ($WPF_DP_GPTMBR_GroupBox.Visibility -eq 'Visible'))){
+        return
+    }
+         
+            
+  
             $MouseCoordinates = Get-MouseCoordinatesRelativetoWindow
             $Script:GUICurrentStatus.MousePositionXatTimeofPress = $MouseCoordinates.MousePositionRelativetoWindowX
             $Script:GUICurrentStatus.MousePositionYatTimeofPress = $MouseCoordinates.MousePositionRelativetoWindowY
@@ -195,7 +202,6 @@ function Set-PartitionGridActions {
                     }
                 }
             }
-        }
 
         Update-UI -HighlightSelectedPartitions -UpdateInputBoxes -freespacealert
 

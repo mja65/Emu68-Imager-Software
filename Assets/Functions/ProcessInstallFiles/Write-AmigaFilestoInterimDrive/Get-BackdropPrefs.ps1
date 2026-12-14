@@ -1,20 +1,32 @@
 function Get-BackdropPrefs {
     param (
-        $SourcePath,
+        $SourceBytes,
         [Switch]$BackdropTRUE,
         [Switch]$BackdropFALSE
     )
     
-    #$SourcePath = "E:\Emulators\Amiga Files\Hard Drives\OS32\Prefs\Env-Archive\Sys\WBConfig.prefs"
-    $SourceBytes = [System.Byte[]][System.IO.File]::ReadAllBytes($SourcePath)
+    # $SourcePath = "E:\Emulators\Amiga Files\Hard Drives\OS32\Prefs\Env-Archive\Sys\WBConfig.prefs"
+    # $SourceBytes = [System.Byte[]][System.IO.File]::ReadAllBytes($SourcePath)
     
     if ($BackdropTRUE){
-        $HexDataToUse = '01'
+        $HexData = '01'
     }
     elseif ($BackdropFALSE){
-        $HexDataToUse = '00'
+        $HexData = '00'
     }
 
-    Get-RevisedBinary -SourceBytes $SourceBytes -StartOffset 51 -HexData $HexDataToUse
+    $StartOffset = 51
 
+    for ($i = 0; $i -lt $HexData.Length; $i += 2) {
+        $HexPair = $HexData.Substring($i, 2)
+        $CurrentOffset = $StartOffset + ($i / 2)
+        [System.Byte]$NewByte = [System.Convert]::ToByte($HexPair, 16)
+        $SourceBytes[$CurrentOffset] = $NewByte
+    }
+    
+    return $SourceBytes 
+        
 }
+
+
+

@@ -1,12 +1,17 @@
 function Get-InputFileCSV {
     param($CSV)
 
-    # $CSV = "DiskTypes" 
-
+    # $CSV = "OSFilestoInstall"
+   
     $Target = $Script:InputCSVs.$CSV
     $HeaderArr = $Target.Headers
+
+    If ($CSV -eq "OSFilestoInstall"){
+        $HeaderArr += @('FullPath','InstallMedia','ArchiveinArchiveName','ArchiveinArchivePassword')
+    }
+
     $RowCount = $Target.Rows.Count
-    
+
     $Results = [System.Collections.Generic.List[PSCustomObject]]::new($RowCount)
      
     $PackagePaths = @{}
@@ -36,13 +41,10 @@ function Get-InputFileCSV {
     }
 
     $IndexMinimumInstallerVersion = $HeaderArr.IndexOf("MinimumInstallerVersion")
+    $IndexSourceLocation = $HeaderArr.IndexOf("SourceLocation")
     $IndexInstallerVersionLessThan = $HeaderArr.IndexOf("InstallerVersionLessThan")
-    if ($CSV -in @("Emu68Versions", "PoseidonVersions", "NetworkStackVersions", "MUIVersions", "DiskTypes","USBStackVersions", "GENETVersions")){
-        $IndexEmu68VersionType = -1    
-    } 
-    else {
-        $IndexEmu68VersionType = $HeaderArr.IndexOf("Emu68VersionType")
-    }
+    $IndexEmu68VersionType = if ($CSV -in @("Emu68Versions", "PoseidonVersions", "NetworkStackVersions", "MUIVersions", "DiskTypes","USBStackVersions", "GENETVersions")) { -1 } else { $HeaderArr.IndexOf("Emu68VersionType") }
+    $IndexLanguage = if ($CSV -in @("OSLanguages")) { -1 } else { $HeaderArr.IndexOf("Language") }
     $IndexInclude = $HeaderArr.IndexOf("Include")
     $IndexKickstartVersion = $HeaderArr.IndexOf("KickstartVersion")
     $IndexIconSet = $HeaderArr.IndexOf("IconSet")
@@ -56,6 +58,7 @@ function Get-InputFileCSV {
 
     $IndexesToSkip = @(
         $IndexMinimumEmu68Version
+        $IndexLanguage 
         $IndexMinimumInstallerVersion
         $IndexInstallerVersionLessThan
         $IndexEmu68VersionLessThan
@@ -75,18 +78,29 @@ function Get-InputFileCSV {
 
     :rowloop foreach ($RowData in $Target.Rows) {    
         if ($IndexInclude -ne -1) {
-            if ($RowData[$IndexInclude] -ne "TRUE"){ continue }
+            if ($RowData[$IndexInclude] -ne "TRUE"){ 
+                # Write-Host "Include is FALSE"
+                continue 
+            }
         }
         if ($IndexMinimumInstallerVersion -ne -1) {
-            if ($Script:Settings.Version -lt [System.Version]$RowData[$IndexMinimumInstallerVersion]){                 Write-host "Index"
-             continue }
+            if ($Script:Settings.Version -lt [System.Version]$RowData[$IndexMinimumInstallerVersion]){                 
+                # Write-host "IndexMinimum"
+                continue 
+            }
         }
         if ($IndexInstallerVersionLessThan -ne -1) {
-            if ($Script:Settings.Version -ge [System.Version]$RowData[$IndexInstallerVersionLessThan]){                 Write-host "Index"2
-            continue }
+            if ($Script:Settings.Version -ge [System.Version]$RowData[$IndexInstallerVersionLessThan]){                 
+                # Write-host "IndexMaximum"
+                continue 
+            }
+                
         }
         if ($IndexEmu68VersionType -ne -1) {
             if ((-not [string]::IsNullOrWhiteSpace($RowData[$IndexEmu68VersionType])) -and ($Script:GUIActions.Emu68VersionType -notin ($RowData[$IndexEmu68VersionType] -split ','))) { continue }            
+        }
+        if ($IndexLanguage -ne -1) {
+            if ((-not [string]::IsNullOrWhiteSpace($RowData[$IndexLanguage ])) -and ($RowData[$IndexLanguage] -notin  $Script:GUIActions.Languages)) { continue }
         }
 
         $RowDatatoUse = $RowData
@@ -129,7 +143,16 @@ function Get-InputFileCSV {
             $IconSetFound = $RowDatatoUse[$IndexIconSet]
             if ($IconSetFound -ne "" -and $IconSetFound -ne "Any" -and $IconSetFound -ne $Script:GUIActions.SelectedIconSet){ continue }
         }
-               
+        If ($CSV -eq "OSFilestoInstall"){
+            $SourceLocationtoUse = $RowDatatoUse[$IndexSourceLocation]
+            $MediaInformation = $Script:GUICurrentStatus.InstallMediaLookup[$SourceLocationtoUse]
+            $RowDatatoUse += @(
+                $MediaInformation.FullPath,
+                $MediaInformation.InstallMedia,                
+                $MediaInformation.ArchiveinArchiveName,
+                $MediaInformation.ArchiveinArchivePassword
+            )
+        }     
         $RowHash = [System.Collections.Specialized.OrderedDictionary]::new($IndexesToKeep.Count)
         
         foreach ($i in $IndexesToKeep) {       

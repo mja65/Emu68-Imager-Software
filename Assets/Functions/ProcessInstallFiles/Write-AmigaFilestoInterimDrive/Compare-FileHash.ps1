@@ -10,18 +10,13 @@ function Compare-FileHash {
     }
     
     $HashChecked = Get-FileHash $FiletoCheck -Algorithm MD5
-    $HashtoReport=$HashChecked.Hash
+    $HashtoReport = $HashChecked.Hash
     
     if ($HashChecked.Hash -eq $HashtoCheck) {
-        If ($RunParallel -eq $false){
-            Write-InformationMessage -Message "Hash of file matches!"
-        }
-        return $true
+        return
     } 
-    else{
-        If ($RunParallel -eq $false){
-            Write-ErrorMessage -Message "Hash mismatch! Hash expected was: $HashtoCheck. Hash found was: $HashtoReport"
-        }
-        return $false
+    else{ 
+        return "Hash mismatch! Hash expected was: $HashtoCheck. Hash found was: $HashtoReport"
     }
+
 }

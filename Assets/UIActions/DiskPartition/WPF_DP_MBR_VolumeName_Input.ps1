@@ -1,5 +1,5 @@
 $WPF_DP_MBR_VolumeName_Input | Add-Member -NotePropertyMembers @{
-    EntryType = 'Alpha'
+    EntryType = 'AlphaNumeric'
     EntryLength = 11
     InputEntry = $null
     InputEntryChanged = $null

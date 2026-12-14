@@ -166,14 +166,12 @@ function Update-UI {
             $WPF_StartPage_WorkbenchScreenSettings_GridRow.Visibility = 'Visible'                        
             $WPF_StartPage_SettingsNetworkUSB_GroupBox.Visibility = 'Visible'
             if ($Script:GUICurrentStatus.OperationMode -eq "Simple") {
-                $WPF_StartPage_MUIVersion_Label.Visibility = 'Hidden'
-                $WPF_StartPage_MUIVersion_38.Visibility = 'Hidden'
-                $WPF_StartPage_MUIVersion_50.Visibility = 'Hidden'
+               $WPF_StartPage_AHI_StackPanel.Visibility = "Collapsed"
+               $WPF_StartPage_MUI_StackPanel.Visibility = "Collapsed"
             }
             elseif ($Script:GUICurrentStatus.OperationMode -eq "Advanced"){
-                $WPF_StartPage_MUIVersion_Label.Visibility = 'Visible'
-                $WPF_StartPage_MUIVersion_38.Visibility = 'Visible'
-                $WPF_StartPage_MUIVersion_50.Visibility = 'Visible'
+               $WPF_StartPage_AHI_StackPanel.Visibility = "Visible"
+               $WPF_StartPage_MUI_StackPanel.Visibility = "Visible"
             }  
         }
         elseif ($Script:GUIActions.InstallOSFiles -eq $false){

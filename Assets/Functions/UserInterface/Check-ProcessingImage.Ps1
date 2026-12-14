@@ -34,8 +34,9 @@ function Check-ProcessingImage {
            if ($Script:GUIActions.DiskSizeSelected){
                
                if ($Script:GUIActions.InstallOSFiles -eq $true){
-                   $SystemDeviceName = ((Get-InputFileCSV -CSV 'DiskDefaults') | Where-Object {$_.Disk -eq 'System'}).DeviceName
-                   $DefaultID76Partition = $Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries | Where-Object {$_.Partition.defaultgptmbrpartition -eq $true -and $_.Partition.PartitionSubType -eq 'ID76'}
+                   $SystemDeviceName = ((Get-InputFileCSV -CSV 'DiskDefaults') | Where-Object {$_.Disk -eq 'System'}).DeviceName                   
+                   $SubtypetoUse = if ($Script:GUIActions.DiskType -eq "MBR") { "ID76" } elseif ($Script:GUIActions.DiskType -eq "GPT") { "Amiga" }
+                   $DefaultID76Partition = $Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries | Where-Object {$_.Partition.defaultgptmbrpartition -eq $true -and $_.Partition.PartitionSubType -eq $SubtypetoUse }
                }
                
                $AmigaDriveDetailsToTest  = [System.Collections.Generic.List[PSCustomObject]]::New()

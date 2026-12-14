@@ -71,65 +71,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <VisualBrush 
-      x:Key="DefaultMBRBrush" TileMode="Tile" Viewport="0,0,10,10" ViewportUnits="Absolute" Viewbox="0,0,10,10" ViewboxUnits="Absolute">
-            <VisualBrush.Visual>
-                <Canvas>
-                    <Rectangle Fill="#FF3B67A2" Width="10" Height="10" />
-                    <Path Stroke="White" StrokeThickness = "0.5" Data="M 0 0 l 10 10" />
-                    <Path Stroke="White" StrokeThickness = "0.5" Data="M 0 10 l 10 -10" />
-                </Canvas>
-            </VisualBrush.Visual>
-        </VisualBrush>
-        <VisualBrush 
-      x:Key="DefaultID76Brush" TileMode="Tile" Viewport="0,0,10,10" ViewportUnits="Absolute" Viewbox="0,0,10,10" ViewboxUnits="Absolute">
-            <VisualBrush.Visual>
-                <Canvas>
-                    <Rectangle Fill="#FF7B7B7B" Width="10" Height="10" />
-                    <Path Stroke="White" StrokeThickness = "0.5" Data="M 0 0 l 10 10" />
-                    <Path Stroke="White" StrokeThickness = "0.5" Data="M 0 10 l 10 -10" />
-                </Canvas>
-            </VisualBrush.Visual>
-        </VisualBrush>
-        <VisualBrush 
-      x:Key="DefaultAmigaWorkbenchPartitionBrush" TileMode="Tile" Viewport="0,0,10,10" ViewportUnits="Absolute" Viewbox="0,0,10,10" ViewboxUnits="Absolute">
-            <VisualBrush.Visual>
-                <Canvas>
-                    <Rectangle Fill="#FFFFA997" Width="10" Height="10" />
-                    <Path Stroke="White" StrokeThickness = "0.5" Data="M 0 0 l 10 10" />
-                    <Path Stroke="White" StrokeThickness = "0.5" Data="M 0 10 l 10 -10" />
-                </Canvas>
-            </VisualBrush.Visual>
-        </VisualBrush>
-        <VisualBrush 
-      x:Key="ImportedMBRBrush" TileMode="Tile" Viewport="0,0,10,10" ViewportUnits="Absolute" Viewbox="0,0,10,10" ViewboxUnits="Absolute">
-            <VisualBrush.Visual>
-                <Canvas>
-                    <Rectangle Fill="#FF3B67A2" Width="10" Height="10" />
-                    <Path Data="M 0 10 L 10 10" Stroke="white" StrokeThickness = "0.5" />
-                    <Path Data="M 10 0 L 10 10" Stroke="white" StrokeThickness = "0.5"/>
-                </Canvas>
-            </VisualBrush.Visual>
-        </VisualBrush>
-        <VisualBrush 
-      x:Key="ImportedID76Brush" TileMode="Tile" Viewport="0,0,10,10" ViewportUnits="Absolute" Viewbox="0,0,10,10" ViewboxUnits="Absolute">
-            <VisualBrush.Visual>
-                <Canvas>
-                    <Rectangle Fill="#FF7B7B7B" Width="10" Height="10" />
-                    <Path Data="M 0 10 L 10 10" Stroke="white" StrokeThickness = "0.5" />
-                    <Path Data="M 10 0 L 10 10" Stroke="white" StrokeThickness = "0.5"/>
-                </Canvas>
-            </VisualBrush.Visual>
-        </VisualBrush>
-        <VisualBrush x:Key="ImportedAmigaPartitionBrush" TileMode="Tile" Viewport="0,0,10,10" ViewportUnits="Absolute" Viewbox="0,0,10,10" ViewboxUnits="Absolute">
-            <VisualBrush.Visual>
-                <Canvas>
-                    <Rectangle Fill="#FFAA907C" Width="10" Height="10" />
-                    <Path Data="M 0 10 L 10 10" Stroke="white" StrokeThickness = "0.5" />
-                    <Path Data="M 10 0 L 10 10" Stroke="white" StrokeThickness = "0.5"/>
-                </Canvas>
-            </VisualBrush.Visual>
-        </VisualBrush>
     </Window.Resources>
     <Grid x:Name ="Main" Background="#FFE5E5E5">
         <TextBox x:Name="Screen_Label" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Visible" TextWrapping="Wrap" Text="Tabs for Selection" Width="90" BorderBrush="Transparent" Background="Transparent" IsReadOnly="True" IsUndoEnabled="False" IsTabStop="False" IsHitTestVisible="False" Focusable="False" HorizontalContentAlignment="Center" Margin="7,100,0,0" Height="40" FontWeight="Bold" FontSize="14"/>

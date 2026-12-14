@@ -13,6 +13,8 @@ function New-GUIPartition {
 
     # $PartitionType = "GPT"
     # $PartitionSubType = "System"
+    # $PartitionType = "Amiga"
+    # $PartitionTypeAmiga = "Work"
 
     $VisualtoUse = If ($PartitionType -eq "MBR" -or $PartitionType -eq "GPT") {
         $Script:GUIPartitionVisuals.where({ $_.PartitionType -eq  $PartitionType -and $_.PartitionSubType -eq $PartitionSubType}) 
@@ -121,15 +123,6 @@ function New-GUIPartition {
             Bootable = $null
             NoMount = $null
             Priority = $null
-            VolumeNameOriginalImportedValue = $null
-            DeviceNameOriginalImportedValue = $null
-            BuffersOriginalImportedValue = $null
-            DosTypeOriginalImportedValue = $null
-            MaskOriginalImportedValue = $null
-            MaxTransferOriginalImportedValue = $null
-            BootableOriginalImportedValue = $null
-            NoMountOriginalImportedValue = $null
-            PriorityOriginalImportedValue = $null
             CanChangeBuffers = $null
             CanRenameDevice = $null
             CanChangeMaxTransfer = $null

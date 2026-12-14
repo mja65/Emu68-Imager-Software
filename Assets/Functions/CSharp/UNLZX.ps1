@@ -1,12 +1,16 @@
 <#
 .SYNOPSIS
-    Extracts or inspects Amiga LZX compressed archives natively in PowerShell 5.1 and PowerShell 7+.
+    Extracts, inspects, and manipulates Amiga LZX compressed archives natively in PowerShell 5.1 and PowerShell 7+.
 
 .DESCRIPTION
-    Expand-LzxArchive is a high-performance native PowerShell function based on the C unlzx port
-    (by nhoudelot & Stuart Caie). It extracts solid/merged and individual files from Amiga .lzx
-    archives, calculates and verifies 32-bit CRC checksums, restores Amiga timestamps, and safely
-    sanitizes Amiga filenames containing characters that are illegal or problematic on Windows 10/11.
+    Expand-LzxArchive, Get-LzxArchive, and Open-LzxArchive provide native Amiga .lzx archive support
+    based on the C unlzx port (by nhoudelot & Stuart Caie). It extracts solid/merged and individual files,
+    verifies 32-bit CRC checksums, restores Amiga timestamps, and safely sanitizes Amiga filenames
+    containing characters that are illegal or problematic on Windows 10 and 11.
+
+    The archive can also be opened into a PowerShell object (LzxArchive / PSCustomObject)
+    that you can directly manipulate in pipeline: query entries, extract all or selected files,
+    extract to memory as byte arrays or text, or extract individual files via entry methods.
 
 .PARAMETER Path
     Specifies the path to the .lzx archive file. Accepts pipeline input from Get-ChildItem or string paths.
@@ -21,9 +25,6 @@
     such as CON, PRN, AUX, NUL, COM1-9, LPT1-9).
     The default replacement is '_' (an underscore).
 
-.PARAMETER PreserveTimestamps
-    Preserves the original Amiga modification timestamp on extracted files. Enabled by default.
-
 .PARAMETER Force
     Overwrites existing files in DestinationPath without prompting.
 
@@ -35,30 +36,34 @@
     Displays the contents of the archive without extracting any files to disk.
 
 .EXAMPLE
+    # 1. Standard extraction of DOpus417pre21.lzx:
     Expand-LzxArchive -Path ".\DOpus417pre21.lzx" -DestinationPath ".\Extracted"
 
-    Extracts all files from DOpus417pre21.lzx into the Extracted folder, replacing invalid characters with '_'.
+.EXAMPLE
+    # 2. Open archive into a PSObject for manipulation:
+    $archive = Open-LzxArchive -Path ".\DOpus417pre21.lzx"
+    $archive.Entries | Format-Table OriginalName, UnpackedSize, ProtectionString
+    
+    # Extract only text files:
+    $archive.ExtractWhere({ $_.OriginalName -like "*.txt" }, ".\ExtractedTexts")
+
+    # Or extract a single file directly to a byte array in memory:
+    $bytes = $archive.ExtractBytes("catalogs/DOpus4_Disk.cd")
+    
+    # Or extract directly to text:
+    $text = $archive.ExtractText("History/DirectoryOpus.txt")
 
 .EXAMPLE
-    Expand-LzxArchive -Path ".\DOpus417pre21.lzx" -InvalidCharReplacement "-" -Verbose
-
-    Extracts files using a hyphen as the replacement character for invalid Windows characters, showing detailed extraction progress.
-
-.EXAMPLE
-    Get-ChildItem -Filter *.lzx | Expand-LzxArchive -DestinationPath "C:\AmigaArchives" -Force
-
-    Extracts all .lzx files in the current folder via pipeline.
-
-.EXAMPLE
-    Get-LzxArchive -Path ".\DOpus417pre21.lzx" | Format-Table -AutoSize
-
-    Lists archive contents with unpacked size, packed size, date, CRC, and Amiga protection bits.
+    # 3. Pipeline extraction from an open archive object:
+    Get-LzxArchive -Path ".\DOpus417pre21.lzx" -AsArchive | ForEach-Object {
+        $_.Extract(".\DOpusOut")
+    }
 
 .NOTES
     Compatible with:
     - Windows PowerShell 5.1 (Windows 10, Windows 11, Windows Server 2016-2025)
     - PowerShell 7.0+ (Windows, Linux, macOS)
-    No external dependencies or DLLs required.
+    No external dependencies, binaries, or DLLs required.
 #>
 
 # Ensure high-performance C# engine is loaded (compiled once per session)
@@ -73,6 +78,7 @@ namespace AmigaLzx
 {
     public class LzxFileInfo
     {
+        public int Index { get; set; }
         public string OriginalName { get; set; }
         public string SanitizedPath { get; set; }
         public long UnpackedSize { get; set; }
@@ -87,6 +93,54 @@ namespace AmigaLzx
         public string Comment { get; set; }
         public bool IsMerged { get; set; }
         public bool HadInvalidChars { get; set; }
+
+        // Reference back to parent archive for individual file extraction
+        public LzxArchive Archive { get; set; }
+
+        public LzxExtractedResult Extract(string destDir)
+        {
+            if (Archive == null)
+            {
+                throw new InvalidOperationException("Parent archive reference is not set.");
+            }
+            return Archive.ExtractFile(this, destDir, true);
+        }
+
+        public LzxExtractedResult Extract(string destDir, bool overwrite)
+        {
+            if (Archive == null)
+            {
+                throw new InvalidOperationException("Parent archive reference is not set.");
+            }
+            return Archive.ExtractFile(this, destDir, overwrite);
+        }
+
+        public byte[] ReadAllBytes()
+        {
+            if (Archive == null)
+            {
+                throw new InvalidOperationException("Parent archive reference is not set.");
+            }
+            return Archive.ExtractBytes(this);
+        }
+
+        public string ReadAllText()
+        {
+            if (Archive == null)
+            {
+                throw new InvalidOperationException("Parent archive reference is not set.");
+            }
+            return Archive.ExtractText(this);
+        }
+
+        public string ReadAllText(Encoding encoding)
+        {
+            if (Archive == null)
+            {
+                throw new InvalidOperationException("Parent archive reference is not set.");
+            }
+            return Archive.ExtractText(this, encoding);
+        }
 
         public override string ToString()
         {
@@ -110,6 +164,204 @@ namespace AmigaLzx
         public override string ToString()
         {
             return string.Format("{0} [{1}]", DestinationPath, CrcMatches ? "CRC OK" : "CRC MISMATCH");
+        }
+    }
+
+    public class LzxArchive
+    {
+        private string _path;
+        private string _invalidReplacement;
+        private List<LzxFileInfo> _entries;
+        private long _totalUnpackedSize;
+        private long _totalPackedSize;
+
+        public string Path { get { return _path; } }
+        public string Filename { get { return System.IO.Path.GetFileName(_path); } }
+        public string InvalidCharReplacement { get { return _invalidReplacement; } set { _invalidReplacement = value; } }
+        public List<LzxFileInfo> Entries { get { return _entries; } }
+        public int FileCount { get { return _entries.Count; } }
+        public long TotalUnpackedSize { get { return _totalUnpackedSize; } }
+        public long TotalPackedSize { get { return _totalPackedSize; } }
+
+        public LzxArchive(string path) : this(path, "_")
+        {
+        }
+
+        public LzxArchive(string path, string invalidReplacement)
+        {
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException("LZX archive not found", path);
+            }
+
+            _path = System.IO.Path.GetFullPath(path);
+            _invalidReplacement = string.IsNullOrEmpty(invalidReplacement) ? "_" : invalidReplacement;
+            _entries = LzxEngine.List(_path, _invalidReplacement);
+
+            long unp = 0;
+            long pck = 0;
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                _entries[i].Index = i;
+                _entries[i].Archive = this;
+                unp += _entries[i].UnpackedSize;
+                pck += _entries[i].PackedSize;
+            }
+            _totalUnpackedSize = unp;
+            _totalPackedSize = pck;
+        }
+
+        public List<LzxExtractedResult> ExtractAll(string destDir)
+        {
+            return ExtractAll(destDir, true);
+        }
+
+        public List<LzxExtractedResult> ExtractAll(string destDir, bool overwrite)
+        {
+            return LzxEngine.Extract(_path, destDir, _invalidReplacement, overwrite);
+        }
+
+        public List<LzxExtractedResult> Extract(string destDir)
+        {
+            return ExtractAll(destDir, true);
+        }
+
+        public List<LzxExtractedResult> Extract(string destDir, bool overwrite)
+        {
+            return ExtractAll(destDir, overwrite);
+        }
+
+        public List<LzxExtractedResult> ExtractFiles(IEnumerable<string> fileNamesOrPatterns, string destDir)
+        {
+            return ExtractFiles(fileNamesOrPatterns, destDir, true);
+        }
+
+        public List<LzxExtractedResult> ExtractFiles(IEnumerable<string> fileNamesOrPatterns, string destDir, bool overwrite)
+        {
+            HashSet<int> targetIndices = new HashSet<int>();
+            foreach (string query in fileNamesOrPatterns)
+            {
+                for (int i = 0; i < _entries.Count; i++)
+                {
+                    LzxFileInfo item = _entries[i];
+                    if (string.Equals(item.OriginalName, query, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(item.SanitizedPath, query, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(System.IO.Path.GetFileName(item.SanitizedPath), query, StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetIndices.Add(i);
+                    }
+                }
+            }
+
+            return LzxEngine.ExtractSelective(_path, destDir, _invalidReplacement, overwrite, targetIndices);
+        }
+
+        public LzxExtractedResult ExtractFile(string fileName, string destDir)
+        {
+            return ExtractFile(fileName, destDir, true);
+        }
+
+        public LzxExtractedResult ExtractFile(string fileName, string destDir, bool overwrite)
+        {
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                LzxFileInfo item = _entries[i];
+                if (string.Equals(item.OriginalName, fileName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(item.SanitizedPath, fileName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(System.IO.Path.GetFileName(item.SanitizedPath), fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ExtractFile(item, destDir, overwrite);
+                }
+            }
+
+            throw new FileNotFoundException("Entry not found in archive: " + fileName);
+        }
+
+        public LzxExtractedResult ExtractFile(LzxFileInfo entry, string destDir)
+        {
+            return ExtractFile(entry, destDir, true);
+        }
+
+        public LzxExtractedResult ExtractFile(LzxFileInfo entry, string destDir, bool overwrite)
+        {
+            if (entry == null) throw new ArgumentNullException("entry");
+            HashSet<int> single = new HashSet<int>();
+            single.Add(entry.Index);
+            List<LzxExtractedResult> res = LzxEngine.ExtractSelective(_path, destDir, _invalidReplacement, overwrite, single);
+            if (res.Count > 0)
+            {
+                return res[0];
+            }
+            throw new InvalidOperationException("Could not extract entry " + entry.OriginalName);
+        }
+
+        public byte[] ExtractBytes(string fileName)
+        {
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                LzxFileInfo item = _entries[i];
+                if (string.Equals(item.OriginalName, fileName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(item.SanitizedPath, fileName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(System.IO.Path.GetFileName(item.SanitizedPath), fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ExtractBytes(item);
+                }
+            }
+
+            throw new FileNotFoundException("Entry not found in archive: " + fileName);
+        }
+
+        public byte[] ExtractBytes(LzxFileInfo entry)
+        {
+            if (entry == null) throw new ArgumentNullException("entry");
+            return LzxEngine.ExtractEntryBytes(_path, entry.Index);
+        }
+
+        public string ExtractText(string fileName)
+        {
+            return ExtractText(fileName, Encoding.GetEncoding("iso-8859-1"));
+        }
+
+        public string ExtractText(string fileName, Encoding encoding)
+        {
+            byte[] bytes = ExtractBytes(fileName);
+            return (encoding ?? Encoding.GetEncoding("iso-8859-1")).GetString(bytes);
+        }
+
+        public string ExtractText(LzxFileInfo entry)
+        {
+            return ExtractText(entry, Encoding.GetEncoding("iso-8859-1"));
+        }
+
+        public string ExtractText(LzxFileInfo entry, Encoding encoding)
+        {
+            byte[] bytes = ExtractBytes(entry);
+            return (encoding ?? Encoding.GetEncoding("iso-8859-1")).GetString(bytes);
+        }
+
+        public LzxFileInfo GetEntry(string fileName)
+        {
+            for (int i = 0; i < _entries.Count; i++)
+            {
+                LzxFileInfo item = _entries[i];
+                if (string.Equals(item.OriginalName, fileName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(item.SanitizedPath, fileName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(System.IO.Path.GetFileName(item.SanitizedPath), fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return item;
+                }
+            }
+            return null;
+        }
+
+        public bool Contains(string fileName)
+        {
+            return GetEntry(fileName) != null;
+        }
+
+        public override string ToString()
+        {
+            return string.Format("LzxArchive: {0} ({1} files, {2:N0} bytes uncompressed)", Filename, FileCount, TotalUnpackedSize);
         }
     }
 
@@ -227,7 +479,6 @@ namespace AmigaLzx
                 for (int i = 0; i < part.Length; i++)
                 {
                     char c = part[i];
-                    // Windows illegal filename characters: < > : " / \ | ? * and ASCII control characters < 32 or 127
                     if (c < 32 || c == 127 || c == '<' || c == '>' || c == ':' || c == '"' ||
                         c == '/' || c == '\\' || c == '|' || c == '?' || c == '*')
                     {
@@ -242,7 +493,6 @@ namespace AmigaLzx
 
                 string sanitized = sb.ToString();
 
-                // Windows disallows trailing dots and spaces in names
                 string trimmed = sanitized.TrimEnd('.', ' ');
                 if (trimmed != sanitized)
                 {
@@ -250,7 +500,6 @@ namespace AmigaLzx
                     sanitized = trimmed.Length > 0 ? trimmed : rep;
                 }
 
-                // Check Windows reserved names
                 string baseName = sanitized;
                 int dotIdx = sanitized.IndexOf('.');
                 if (dotIdx >= 0)
@@ -314,6 +563,16 @@ namespace AmigaLzx
                 (attr & 4) != 0 ? 'd' : '-');
         }
 
+        public static LzxArchive Open(string lzxPath)
+        {
+            return new LzxArchive(lzxPath);
+        }
+
+        public static LzxArchive Open(string lzxPath, string invalidReplacement)
+        {
+            return new LzxArchive(lzxPath, invalidReplacement);
+        }
+
         public static List<LzxFileInfo> List(string lzxPath, string invalidReplacement)
         {
             if (!File.Exists(lzxPath))
@@ -331,6 +590,7 @@ namespace AmigaLzx
                     throw new InvalidDataException("File is not an Amiga LZX archive (invalid magic signature).");
                 }
 
+                int index = 0;
                 while (fs.Position + 31 <= fs.Length)
                 {
                     byte[] hdr = br.ReadBytes(31);
@@ -359,6 +619,7 @@ namespace AmigaLzx
                     string sanitized = SanitizeAmigaPath(origFn, invalidReplacement, out hadInvalid);
 
                     LzxFileInfo info = new LzxFileInfo();
+                    info.Index = index++;
                     info.OriginalName = origFn;
                     info.SanitizedPath = sanitized;
                     info.UnpackedSize = unpackSize;
@@ -387,15 +648,23 @@ namespace AmigaLzx
 
         public static List<LzxExtractedResult> Extract(string lzxPath, string destDir, string invalidReplacement, bool overwrite)
         {
+            return ExtractSelective(lzxPath, destDir, invalidReplacement, overwrite, null);
+        }
+
+        public static List<LzxExtractedResult> ExtractSelective(string lzxPath, string destDir, string invalidReplacement, bool overwrite, HashSet<int> selectedIndices)
+        {
             if (!File.Exists(lzxPath))
             {
                 throw new FileNotFoundException("LZX archive not found", lzxPath);
             }
 
-            destDir = Path.GetFullPath(destDir);
-            if (!Directory.Exists(destDir))
+            if (!string.IsNullOrEmpty(destDir))
             {
-                Directory.CreateDirectory(destDir);
+                destDir = Path.GetFullPath(destDir);
+                if (!Directory.Exists(destDir))
+                {
+                    Directory.CreateDirectory(destDir);
+                }
             }
 
             List<LzxExtractedResult> results = new List<LzxExtractedResult>();
@@ -410,6 +679,7 @@ namespace AmigaLzx
                 }
 
                 List<LzxFileInfo> mergedGroup = new List<LzxFileInfo>();
+                int fileIndexCounter = 0;
 
                 while (fs.Position + 31 <= fs.Length)
                 {
@@ -439,6 +709,7 @@ namespace AmigaLzx
                     string sanitized = SanitizeAmigaPath(origFn, invalidReplacement, out hadInvalid);
 
                     LzxFileInfo item = new LzxFileInfo();
+                    item.Index = fileIndexCounter++;
                     item.OriginalName = origFn;
                     item.SanitizedPath = sanitized;
                     item.UnpackedSize = unpackSize;
@@ -463,6 +734,14 @@ namespace AmigaLzx
                             for (int i = 0; i < mergedGroup.Count; i++)
                             {
                                 LzxFileInfo fileEntry = mergedGroup[i];
+                                bool shouldExtract = (selectedIndices == null || selectedIndices.Contains(fileEntry.Index));
+
+                                if (!shouldExtract)
+                                {
+                                    state.SkipBytes((int)fileEntry.UnpackedSize);
+                                    continue;
+                                }
+
                                 string targetPath = Path.Combine(destDir, fileEntry.SanitizedPath);
                                 string targetDir = Path.GetDirectoryName(targetPath);
                                 if (!Directory.Exists(targetDir))
@@ -507,6 +786,14 @@ namespace AmigaLzx
                             for (int i = 0; i < mergedGroup.Count; i++)
                             {
                                 LzxFileInfo fileEntry = mergedGroup[i];
+                                bool shouldExtract = (selectedIndices == null || selectedIndices.Contains(fileEntry.Index));
+
+                                if (!shouldExtract)
+                                {
+                                    fs.Seek(fileEntry.UnpackedSize, SeekOrigin.Current);
+                                    continue;
+                                }
+
                                 string targetPath = Path.Combine(destDir, fileEntry.SanitizedPath);
                                 string targetDir = Path.GetDirectoryName(targetPath);
                                 if (!Directory.Exists(targetDir))
@@ -562,6 +849,122 @@ namespace AmigaLzx
             }
 
             return results;
+        }
+
+        public static byte[] ExtractEntryBytes(string lzxPath, int targetIndex)
+        {
+            if (!File.Exists(lzxPath))
+            {
+                throw new FileNotFoundException("LZX archive not found", lzxPath);
+            }
+
+            using (FileStream fs = new FileStream(lzxPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (BinaryReader br = new BinaryReader(fs))
+            {
+                byte[] magic = br.ReadBytes(10);
+                if (magic.Length < 10 || magic[0] != 76 || magic[1] != 90 || magic[2] != 88)
+                {
+                    throw new InvalidDataException("File is not an Amiga LZX archive (invalid magic signature).");
+                }
+
+                List<LzxFileInfo> mergedGroup = new List<LzxFileInfo>();
+                int fileIndexCounter = 0;
+
+                while (fs.Position + 31 <= fs.Length)
+                {
+                    byte[] hdr = br.ReadBytes(31);
+                    uint unpackSize = (uint)(hdr[2] | (hdr[3] << 8) | (hdr[4] << 16) | (hdr[5] << 24));
+                    uint packSize = (uint)(hdr[6] | (hdr[7] << 8) | (hdr[8] << 16) | (hdr[9] << 24));
+                    byte packMode = hdr[11];
+                    byte commLen = hdr[14];
+                    byte fnLen = hdr[30];
+
+                    byte[] fnBytes = br.ReadBytes(fnLen);
+                    string origFn = Encoding.GetEncoding("iso-8859-1").GetString(fnBytes);
+                    if (commLen > 0) fs.Seek(commLen, SeekOrigin.Current);
+
+                    LzxFileInfo item = new LzxFileInfo();
+                    item.Index = fileIndexCounter++;
+                    item.OriginalName = origFn;
+                    item.UnpackedSize = unpackSize;
+                    item.PackedSize = packSize;
+                    item.PackMode = packMode;
+
+                    mergedGroup.Add(item);
+
+                    if (packSize > 0)
+                    {
+                        bool groupContainsTarget = false;
+                        for (int i = 0; i < mergedGroup.Count; i++)
+                        {
+                            if (mergedGroup[i].Index == targetIndex)
+                            {
+                                groupContainsTarget = true;
+                                break;
+                            }
+                        }
+
+                        if (!groupContainsTarget)
+                        {
+                            fs.Seek(packSize, SeekOrigin.Current);
+                            mergedGroup.Clear();
+                            continue;
+                        }
+
+                        if (packMode == 2)
+                        {
+                            DecoderState state = new DecoderState(fs, (int)packSize);
+                            for (int i = 0; i < mergedGroup.Count; i++)
+                            {
+                                LzxFileInfo fileEntry = mergedGroup[i];
+                                if (fileEntry.Index == targetIndex)
+                                {
+                                    using (MemoryStream ms = new MemoryStream((int)fileEntry.UnpackedSize))
+                                    {
+                                        state.ExtractToFile(ms, (int)fileEntry.UnpackedSize);
+                                        return ms.ToArray();
+                                    }
+                                }
+                                else
+                                {
+                                    state.SkipBytes((int)fileEntry.UnpackedSize);
+                                }
+                            }
+                        }
+                        else if (packMode == 0)
+                        {
+                            for (int i = 0; i < mergedGroup.Count; i++)
+                            {
+                                LzxFileInfo fileEntry = mergedGroup[i];
+                                if (fileEntry.Index == targetIndex)
+                                {
+                                    byte[] data = new byte[fileEntry.UnpackedSize];
+                                    int read = 0;
+                                    while (read < data.Length)
+                                    {
+                                        int r = fs.Read(data, read, data.Length - read);
+                                        if (r <= 0) break;
+                                        read += r;
+                                    }
+                                    return data;
+                                }
+                                else
+                                {
+                                    fs.Seek(fileEntry.UnpackedSize, SeekOrigin.Current);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            throw new NotSupportedException("Unsupported LZX compression mode: " + packMode);
+                        }
+
+                        mergedGroup.Clear();
+                    }
+                }
+            }
+
+            throw new FileNotFoundException("Target index not found in archive: " + targetIndex);
         }
 
         private static bool MakeDecodeTable(int numberSymbols, int tableSize, byte[] length, ushort[] table)

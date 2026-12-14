@@ -4,18 +4,101 @@ using System.IO;
 using System.Text;
 using System.Collections.Generic;
 
+public class ISOFileContent {
+    public string Name { get; set; }
+    public string Path { get; set; }
+    public long Size { get; set; }
+    public uint LBA { get; set; }
+    public DateTime DateTime { get; set; }
+    public string Attributes { get; set; }
+    public byte[] Bytes { get; set; }
+
+    public string GetText() {
+        return GetText(Encoding.GetEncoding("ISO-8859-1"));
+    }
+
+    public string GetText(Encoding encoding) {
+        if (Bytes == null || Bytes.Length == 0) return string.Empty;
+        return encoding.GetString(Bytes);
+    }
+
+    public string GetUtf8Text() {
+        return GetText(Encoding.UTF8);
+    }
+}
+
+public class ISODirectoryNode {
+    public string Name { get; set; }
+    public string Path { get; set; }
+    public Dictionary<string, ISODirectoryNode> Directories { get; set; }
+    public Dictionary<string, ISOFileContent> Files { get; set; }
+
+    public ISODirectoryNode() {
+        Directories = new Dictionary<string, ISODirectoryNode>(StringComparer.OrdinalIgnoreCase);
+        Files = new Dictionary<string, ISOFileContent>(StringComparer.OrdinalIgnoreCase);
+    }
+}
+
+public class ISOBatchResult {
+    public Dictionary<string, ISOFileContent> ByPath { get; set; }
+    public ISODirectoryNode Root { get; set; }
+    public List<ISOFileContent> Items { get; set; }
+
+    public ISOBatchResult() {
+        ByPath = new Dictionary<string, ISOFileContent>(StringComparer.OrdinalIgnoreCase);
+        Root = new ISODirectoryNode { Name = "", Path = "" };
+        Items = new List<ISOFileContent>();
+    }
+
+    public ISOFileContent this[string path] {
+        get {
+            if (string.IsNullOrEmpty(path)) return null;
+            string norm = path.Replace('/', '\\').Trim('\\');
+            ISOFileContent val;
+            if (ByPath.TryGetValue(norm, out val)) return val;
+            return null;
+        }
+    }
+
+    public bool Contains(string path) {
+        if (string.IsNullOrEmpty(path)) return false;
+        string norm = path.Replace('/', '\\').Trim('\\');
+        return ByPath.ContainsKey(norm);
+    }
+
+    public void Add(ISOFileContent file) {
+        if (file == null) return;
+        string norm = file.Path.Replace('/', '\\').Trim('\\');
+        ByPath[norm] = file;
+        Items.Add(file);
+
+        // Build folder tree hierarchy
+        string[] parts = norm.Split('\\');
+        ISODirectoryNode curr = Root;
+        for (int i = 0; i < parts.Length - 1; i++) {
+            string seg = parts[i];
+            if (!curr.Directories.ContainsKey(seg)) {
+                string subPath = string.IsNullOrEmpty(curr.Path) ? seg : curr.Path + "\\" + seg;
+                curr.Directories[seg] = new ISODirectoryNode { Name = seg, Path = subPath };
+            }
+            curr = curr.Directories[seg];
+        }
+        curr.Files[file.Name] = file;
+    }
+}
+
 public class ISOItem {
     public string Name { get; set; }
-    public string Path { get; set; }            // Relative path, e.g. "C\Copy" or "Libs\mathffp.library"
+    public string Path { get; set; }            // Relative path, e.g. "Libs\mathffp.library" or "C\Copy"
     public bool IsDirectory { get; set; }
-    public long Size { get; set; }              // For files: file size in bytes. For folders: recursive total size of all contained files!
-    public long DirectSize { get; set; }        // For folders: sum of immediate files in this folder only
-    public int FileCount { get; set; }          // For folders: recursive count of files inside this folder
-    public int SubfolderCount { get; set; }     // For folders: recursive count of subfolders inside this folder
+    public long Size { get; set; }              // For files: file size. For folders: recursive total size of all contained files!
+    public long DirectSize { get; set; }        // For folders: sum of immediate files only
+    public int FileCount { get; set; }          // For folders: recursive file count
+    public int SubfolderCount { get; set; }     // For folders: recursive subfolder count
     public uint LBA { get; set; }               // Logical Block Address (Sector offset)
     public DateTime DateTime { get; set; }      // Disc record timestamp
     public byte Flags { get; set; }             // ISO 9660 flags (0x02 = Dir, 0x01 = Hidden)
-    public string Attributes { get; set; }      // Amiga/ISO protection string, e.g. "d---rwed", "----rwed"
+    public string Attributes { get; set; }      // Amiga protection bits: "d---rwed", "--p-rwed", etc.
     public string FormattedSize {
         get {
             if (Size < 1024) return Size + " B";
@@ -27,9 +110,215 @@ public class ISOItem {
 }
 
 public class ISOExtractor {
-    // -----------------------------------------------------------------------------------------
-    // NEW METHOD: Get complete file and folder listing with recursive folder sizes & attributes
-    // -----------------------------------------------------------------------------------------
+    private static bool FindPVD(FileStream fs, BinaryReader br, int sectorSize, Encoding latin1, out uint rootLBA, out uint rootSize) {
+        rootLBA = 0;
+        rootSize = 0;
+        for (int s = 16; s < 32; s++) {
+            fs.Position = (long)s * sectorSize;
+            byte[] vd = br.ReadBytes(sectorSize);
+            if (vd.Length < sectorSize) break;
+            if (latin1.GetString(vd, 1, 5) != "CD001") break;
+
+            if (vd[0] == 1) { // Primary Volume Descriptor
+                rootLBA = BitConverter.ToUInt32(vd, 156 + 2);
+                rootSize = BitConverter.ToUInt32(vd, 156 + 10);
+                return true;
+            }
+            if (vd[0] == 255) break;
+        }
+        return false;
+    }
+
+    private static string DecodeAmigaProt(byte[] dirData, int scan, byte flags) {
+        if (scan + 8 <= dirData.Length) {
+            uint protBits = BitConverter.ToUInt32(dirData, scan + 4);
+            char h = (protBits & 0x80) != 0 ? 'h' : '-';
+            char s = (protBits & 0x40) != 0 ? 's' : '-';
+            char p = (protBits & 0x20) != 0 ? 'p' : '-';
+            char a = (protBits & 0x10) != 0 ? 'a' : '-';
+            char r = (protBits & 0x08) == 0 ? 'r' : '-';
+            char w = (protBits & 0x04) == 0 ? 'w' : '-';
+            char e = (protBits & 0x02) == 0 ? 'e' : '-';
+            char d = (protBits & 0x01) == 0 ? 'd' : '-';
+            return new string(new char[] { h, s, p, a, r, w, e, d });
+        }
+        return ((flags & 0x02) == 0x02) ? "d---rwed" : "----rwed";
+    }
+
+    // =========================================================================================
+    // GET A SINGLE FILE CONTENT OBJECT
+    // =========================================================================================
+    public static ISOFileContent GetFile(string isoPath, string sourcePath) {
+        if (string.IsNullOrEmpty(sourcePath)) return null;
+        var batch = GetBatch(isoPath, new string[] { sourcePath });
+        return (batch != null && batch.Items.Count > 0) ? batch.Items[0] : null;
+    }
+
+    // =========================================================================================
+    // GET MULTIPLE FILES AS LIST
+    // =========================================================================================
+    public static List<ISOFileContent> GetFiles(string isoPath, string[] sourcePaths) {
+        var batch = GetBatch(isoPath, sourcePaths);
+        return batch != null ? batch.Items : new List<ISOFileContent>();
+    }
+
+    // =========================================================================================
+    // GET BATCH (HIERARCHY & DIRECT ACCESS IN ONE PASS)
+    // Pass null, @(), or @("*") to extract ALL files from the entire ISO
+    // =========================================================================================
+    public static ISOBatchResult GetBatch(string isoPath, string[] sourcePaths) {
+        var batch = new ISOBatchResult();
+        if (!File.Exists(isoPath)) return batch;
+
+        bool matchAll = false;
+        var targetMap = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+        if (sourcePaths == null || sourcePaths.Length == 0) {
+            matchAll = true;
+        } else {
+            for (int i = 0; i < sourcePaths.Length; i++) {
+                if (string.IsNullOrEmpty(sourcePaths[i])) continue;
+                if (sourcePaths[i] == "*" || sourcePaths[i] == "*.*") {
+                    matchAll = true;
+                    break;
+                }
+                string norm = sourcePaths[i].Replace('/', '\\').Trim('\\');
+                targetMap[norm] = true;
+            }
+            if (!matchAll && targetMap.Count == 0) return batch;
+        }
+
+        using (FileStream fs = File.OpenRead(isoPath))
+        using (BinaryReader br = new BinaryReader(fs)) {
+            int sectorSize = 2048;
+            Encoding latin1 = Encoding.GetEncoding("ISO-8859-1");
+
+            uint rootLBA, rootSize;
+            if (!FindPVD(fs, br, sectorSize, latin1, out rootLBA, out rootSize)) return batch;
+
+            var dirQueue = new Queue<Tuple<uint, uint, string>>();
+            dirQueue.Enqueue(new Tuple<uint, uint, string>(rootLBA, rootSize, ""));
+
+            while (dirQueue.Count > 0) {
+                if (!matchAll && targetMap.Count == 0) break; // Exit traversal early once all files are extracted!
+
+                var currentDir = dirQueue.Dequeue();
+                fs.Position = (long)currentDir.Item1 * sectorSize;
+                byte[] dirData = br.ReadBytes((int)currentDir.Item2);
+
+                int offset = 0;
+                while (offset < dirData.Length) {
+                    int recLen = dirData[offset];
+                    if (recLen == 0) {
+                        int rem = offset % sectorSize;
+                        offset += (rem == 0 ? sectorSize : sectorSize - rem);
+                        continue;
+                    }
+                    if (offset + recLen > dirData.Length) break;
+
+                    byte flags = dirData[offset + 25];
+                    int nameLen = dirData[offset + 32];
+
+                    if (nameLen > 0 && (offset + 33 + nameLen) <= dirData.Length) {
+                        string name = latin1.GetString(dirData, offset + 33, nameLen).Split(';')[0];
+                        if (name.EndsWith(".")) name = name.Substring(0, name.Length - 1);
+
+                        uint fileLBA = BitConverter.ToUInt32(dirData, offset + 2);
+                        uint fileSize = BitConverter.ToUInt32(dirData, offset + 10);
+
+                        int suaOffset = offset + 33 + nameLen;
+                        if (nameLen % 2 == 0) suaOffset++;
+                        int suaLen = recLen - (suaOffset - offset);
+
+                        string amigaProt = ((flags & 0x02) == 0x02) ? "d---rwed" : "----rwed";
+
+                        if (suaLen >= 4 && suaOffset + suaLen <= dirData.Length) {
+                            int scan = suaOffset;
+                            while (scan <= (suaOffset + suaLen - 4)) {
+                                string sig = latin1.GetString(dirData, scan, 2);
+                                int len = dirData[scan + 2];
+                                if (len < 4) break;
+
+                                if (sig == "NM" && scan + 5 <= dirData.Length) {
+                                    int nmlen = len - 5;
+                                    if (nmlen > 0 && scan + 5 + nmlen <= dirData.Length) {
+                                        name = latin1.GetString(dirData, scan + 5, nmlen);
+                                    }
+                                } else if (sig == "CL" && scan + 8 <= dirData.Length) {
+                                    fileLBA = BitConverter.ToUInt32(dirData, scan + 4);
+                                } else if (sig == "AS") {
+                                    amigaProt = DecodeAmigaProt(dirData, scan, flags);
+                                }
+                                scan += len;
+                            }
+                        }
+
+                        if (dirData[offset + 33] != 0 && dirData[offset + 33] != 1) {
+                            if (name == "rr_moved" || name == ".rr_moved") {
+                                offset += recLen;
+                                continue;
+                            }
+
+                            string relPath = string.IsNullOrEmpty(currentDir.Item3) ? name : currentDir.Item3 + "\\" + name;
+
+                            if ((flags & 0x02) == 0x02) {
+                                if (fileSize > 0) dirQueue.Enqueue(new Tuple<uint, uint, string>(fileLBA, fileSize, relPath));
+                            } else {
+                                string normKey = relPath.Replace('/', '\\').Trim('\\');
+                                if (matchAll || targetMap.ContainsKey(normKey)) {
+                                    DateTime itemDate = DateTime.MinValue;
+                                    try {
+                                        int yr = 1900 + dirData[offset + 18];
+                                        int mo = Math.Max(1, Math.Min(12, (int)dirData[offset + 19]));
+                                        int dy = Math.Max(1, Math.Min(31, (int)dirData[offset + 20]));
+                                        int hr = Math.Max(0, Math.Min(23, (int)dirData[offset + 21]));
+                                        int mn = Math.Max(0, Math.Min(59, (int)dirData[offset + 22]));
+                                        int sc = Math.Max(0, Math.Min(59, (int)dirData[offset + 23]));
+                                        itemDate = new DateTime(yr, mo, dy, hr, mn, sc);
+                                    } catch { }
+
+                                    long savedPos = fs.Position;
+                                    fs.Position = (long)fileLBA * sectorSize;
+                                    byte[] fileBytes = br.ReadBytes((int)fileSize);
+                                    fs.Position = savedPos;
+
+                                    var item = new ISOFileContent {
+                                        Name = name,
+                                        Path = relPath,
+                                        Size = fileSize,
+                                        LBA = fileLBA,
+                                        DateTime = itemDate,
+                                        Attributes = amigaProt,
+                                        Bytes = fileBytes
+                                    };
+                                    batch.Add(item);
+
+                                    if (!matchAll) {
+                                        targetMap.Remove(normKey);
+                                        if (targetMap.Count == 0) break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    offset += recLen;
+                }
+            }
+        }
+        return batch;
+    }
+
+    // =========================================================================================
+    // DIRECT BYTE EXTRACTION
+    // =========================================================================================
+    public static byte[] GetFileBytes(string isoPath, string sourcePath) {
+        var item = GetFile(isoPath, sourcePath);
+        return (item != null) ? item.Bytes : null;
+    }
+
+    // =========================================================================================
+    // Get complete file and folder listing with recursive folder sizes & attributes
+    // =========================================================================================
     public static List<ISOItem> GetEntries(string isoPath) {
         var results = new List<ISOItem>();
         if (!File.Exists(isoPath)) return results;
@@ -39,27 +328,9 @@ public class ISOExtractor {
             int sectorSize = 2048;
             Encoding latin1 = Encoding.GetEncoding("ISO-8859-1");
 
-            // Locate Primary Volume Descriptor (scan sectors 16..31 to handle CDTV/CD32 boot sectors safely)
-            uint rootLBA = 0;
-            uint rootSize = 0;
-            for (int s = 16; s < 32; s++) {
-                fs.Position = (long)s * sectorSize;
-                byte[] vd = br.ReadBytes(sectorSize);
-                if (vd.Length < sectorSize) break;
-                if (latin1.GetString(vd, 1, 5) != "CD001") break;
+            uint rootLBA, rootSize;
+            if (!FindPVD(fs, br, sectorSize, latin1, out rootLBA, out rootSize)) return results;
 
-                byte descType = vd[0];
-                if (descType == 1) { // Primary Volume Descriptor
-                    rootLBA = BitConverter.ToUInt32(vd, 156 + 2);
-                    rootSize = BitConverter.ToUInt32(vd, 156 + 10);
-                    break;
-                }
-                if (descType == 255) break; // Volume Descriptor Set Terminator
-            }
-
-            if (rootLBA == 0 || rootSize == 0) return results;
-
-            // Breadth-First directory traversal
             var dirQueue = new Queue<Tuple<uint, uint, string>>();
             dirQueue.Enqueue(new Tuple<uint, uint, string>(rootLBA, rootSize, ""));
 
@@ -91,7 +362,6 @@ public class ISOExtractor {
                         uint fileLBA = BitConverter.ToUInt32(dirData, offset + 2);
                         uint fileSize = BitConverter.ToUInt32(dirData, offset + 10);
 
-                        // Parse Rock Ridge SUSP extensions (NM, CL, AS, PX, TF)
                         int suaOffset = offset + 33 + nameLen;
                         if (nameLen % 2 == 0) suaOffset++;
                         int suaLen = recLen - (suaOffset - offset);
@@ -112,23 +382,13 @@ public class ISOExtractor {
                                     }
                                 } else if (sig == "CL" && scan + 8 <= dirData.Length) {
                                     fileLBA = BitConverter.ToUInt32(dirData, scan + 4);
-                                } else if (sig == "AS" && scan + 8 <= dirData.Length) {
-                                    uint protBits = BitConverter.ToUInt32(dirData, scan + 4);
-                                    char h = (protBits & 0x80) != 0 ? 'h' : '-';
-                                    char s = (protBits & 0x40) != 0 ? 's' : '-';
-                                    char p = (protBits & 0x20) != 0 ? 'p' : '-';
-                                    char a = (protBits & 0x10) != 0 ? 'a' : '-';
-                                    char r = (protBits & 0x08) == 0 ? 'r' : '-';
-                                    char w = (protBits & 0x04) == 0 ? 'w' : '-';
-                                    char e = (protBits & 0x02) == 0 ? 'e' : '-';
-                                    char d = (protBits & 0x01) == 0 ? 'd' : '-';
-                                    amigaProt = new string(new char[] { h, s, p, a, r, w, e, d });
+                                } else if (sig == "AS") {
+                                    amigaProt = DecodeAmigaProt(dirData, scan, flags);
                                 }
                                 scan += len;
                             }
                         }
 
-                        // Skip '.' (current dir) and '..' (parent dir)
                         if (dirData[offset + 33] != 0 && dirData[offset + 33] != 1) {
                             if (name == "rr_moved" || name == ".rr_moved") {
                                 offset += recLen;
@@ -137,7 +397,6 @@ public class ISOExtractor {
 
                             string relPath = string.IsNullOrEmpty(currentDir.Item3) ? name : currentDir.Item3 + "\\" + name;
 
-                            // Parse ISO timestamp
                             DateTime itemDate = DateTime.MinValue;
                             try {
                                 int yr = 1900 + dirData[offset + 18];
@@ -178,13 +437,10 @@ public class ISOExtractor {
                 }
             }
 
-            // -------------------------------------------------------------------------
-            // Compute recursive folder sizes, direct sizes, file counts, and folder counts
-            // -------------------------------------------------------------------------
+            // Calculate recursive folder sizes and file counts
             foreach (var item in results) {
                 if (item.IsDirectory) continue;
 
-                // For every file, bubble up its size to all its ancestor folders
                 string currentPath = item.Path;
                 int slashIdx = currentPath.LastIndexOf('\\');
                 bool isImmediate = true;
@@ -203,7 +459,7 @@ public class ISOExtractor {
                 }
             }
 
-            // Compute subfolder counts for each folder
+            // Calculate subfolder counts for each directory
             foreach (var item in results) {
                 if (!item.IsDirectory) continue;
                 string currentPath = item.Path;
@@ -221,13 +477,12 @@ public class ISOExtractor {
         return results;
     }
 
-    // -----------------------------------------------------------------------------------------
-    // EXISTING METHOD: Kept 100% backwards-compatible, with memory & sector improvements
-    // -----------------------------------------------------------------------------------------
+    // =========================================================================================
+    // EXISTING METHOD: Access pattern & signature 100% unchanged
+    // =========================================================================================
     public static void ExtractExplicitFiles(string isoPath, string[] sourcePaths, string[] destPaths) {
         if (sourcePaths == null || destPaths == null || sourcePaths.Length != destPaths.Length) return;
 
-        // Map a single source path to multiple destination targets (normalizing path separators)
         Dictionary<string, List<string>> lookupMap = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < sourcePaths.Length; i++) {
             if (string.IsNullOrEmpty(sourcePaths[i])) continue;
@@ -245,24 +500,8 @@ public class ISOExtractor {
             int sectorSize = 2048;
             Encoding latin1 = Encoding.GetEncoding("ISO-8859-1");
 
-            // Locate Primary Volume Descriptor (safely scanning past any boot sectors)
-            uint rootLBA = 0;
-            uint rootSize = 0;
-            for (int s = 16; s < 32; s++) {
-                fs.Position = (long)s * sectorSize;
-                byte[] vd = br.ReadBytes(sectorSize);
-                if (vd.Length < sectorSize) break;
-                if (latin1.GetString(vd, 1, 5) != "CD001") break;
-
-                if (vd[0] == 1) { // Primary Volume Descriptor
-                    rootLBA = BitConverter.ToUInt32(vd, 156 + 2);
-                    rootSize = BitConverter.ToUInt32(vd, 156 + 10);
-                    break;
-                }
-                if (vd[0] == 255) break;
-            }
-
-            if (rootLBA == 0 || rootSize == 0) return;
+            uint rootLBA, rootSize;
+            if (!FindPVD(fs, br, sectorSize, latin1, out rootLBA, out rootSize)) return;
 
             Queue<Tuple<uint, uint, string>> dirQueue = new Queue<Tuple<uint, uint, string>>();
             dirQueue.Enqueue(new Tuple<uint, uint, string>(rootLBA, rootSize, ""));
@@ -330,9 +569,7 @@ public class ISOExtractor {
                                 string lookupKey = relPath.Replace('/', '\\').Trim('\\');
                                 if (lookupMap.ContainsKey(lookupKey)) {
                                     long savedPos = fs.Position;
-                                    fs.Position = (long)fileLBA * sectorSize;
 
-                                    // Stream in 64KB buffer chunks directly to output files (zero RAM spikes on large files)
                                     foreach (string outPath in lookupMap[lookupKey]) {
                                         string dir = Path.GetDirectoryName(outPath);
                                         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);

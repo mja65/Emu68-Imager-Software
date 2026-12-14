@@ -1,63 +1,41 @@
  function Get-PackagesfromInternetParallel {
     param (
-        $ListofOSPackages,
-        $ListofNonOSPackages
+
     )
 
-    
-    # $ListofNonOSPackages = $ListofPackagestoInstall
-    # $ListofOSPackages = ($ListofOSPackagestoInstall.where({$_.SourceType -ne "CD"}))   
-   # $ListofOSPackages = $null
+    # $Script:GUICurrentStatus.ListofPackagestoDownload.RevisedDownloadURL > test.txt
+    # $PackagestoDownload = $Script:GUICurrentStatus.ListofPackagestoDownload.where({ $_.PackageName -in @("WHDLoadWrapper","Demo - State of the Art") })
+    $PackagestoDownload = $Script:GUICurrentStatus.ListofPackagestoDownload
 
-    $ListofNonOSPackages = $ListofNonOSPackages.where{($_.SourceType -notin @("UserFiles Local - Files", "Local - Files", "Local - Files - Config.txt", "Local - Files - Cmdline.txt"))} 
-   
-    #$ListofNonOSPackages = $null
-
-   #$ListofNonOSPackages | Export-Csv -Path "test.txt" -delimiter ";" -NoTypeInformation
+    $WebSourceTypes = @("Web","Web - WHDLoadWrapper")
+    $GithubSourceTypes = @("Web - Github","Web - Github Emu68 Documentation")
+    $AminetSourceTypes = @("Web - AminetSearch", "Web - Aminet")       
 
     Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
 
-    Remove-TempFolderFiles
-    
-    #$stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+    $Results = [System.Collections.Generic.List[PSObject]]::new()
 
     $AminetMirrors = Get-InputFileCSV -CSV 'AminetMirrors'
-    $IsProcessedSOSPackages = $false
 
-    $BatchSize = 3 
+    $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+    $Script:GUICurrentStatus.RunParallelInstalljob = $true
+    
+    $BatchSize = 1 
     $Index = 0
  
     $Jobs = @()
 
-    $ParallelRunDebugLogFolder = join-pathMulti $Script:Settings.TempFolder "ParallelRunDebugLogs" -UseFullPath
-
-    if (Test-Path $ParallelRunDebugLogFolder){
-        $null = Remove-Item -Path $ParallelRunDebugLogFolder -Recurse -Force
-    } 
-
-    $null = New-Item -Path $ParallelRunDebugLogFolder -ItemType Directory
-
-    while ($Index -lt $ListofNonOSPackages.Count -or ($ListofOSPackages.Count -gt 0 -and -not $IsProcessedSOSPackages)) {
-        If (-not $IsProcessedSOSPackages -and $ListofOSPackages.Count -gt 0) {
-            $IsProcessedSOSPackages = $true
-            $CurrentBatch = $ListofOSPackages
-        }
-        else {
-            $EndIndex = [Math]::Min(($Index + $BatchSize - 1), ($ListofNonOSPackages.Count - 1))
-            $CurrentBatch = $ListofNonOSPackages[$Index..$EndIndex]
-            $Index += $BatchSize        
-        }
+    while ($Index -lt $PackagestoDownload.Count) {
+        $EndIndex = [Math]::Min(($Index + $BatchSize - 1), ($PackagestoDownload.Count - 1))
+        $CurrentBatch = $PackagestoDownload[$Index..$EndIndex]
+        $Index += $BatchSize        
     
         $ThreadArgs = @{
-            HSTImagerPath = [System.IO.Path]::GetFullPath($Script:ExternalProgramSettings.HSTImagerPath)
-            WebPackagesDownloadLocation = [System.IO.Path]::GetFullPath($Script:Settings.WebPackagesDownloadLocation)
-            ADFTemporaryFiles = [System.IO.Path]::GetFullPath($Script:Settings.ADFTemporaryFiles)
-            CDTemporaryFiles = [System.IO.Path]::GetFullPath($Script:Settings.CDTemporaryFiles) 
-            TempFolder = [System.IO.Path]::GetFullPath($Script:Settings.TempFolder)
-            ParallelRunDebugLogFolderToUse = $ParallelRunDebugLogFolder
-            SevenZipFilePath = [System.IO.Path]::GetFullPath($Script:ExternalProgramSettings.SevenZipFilePath) 
-            Packages = $CurrentBatch
-            Mirrors  = $AminetMirrors
+            WebSourceTypes = $WebSourceTypes
+            GithubSourceTypes = $GithubSourceTypes
+            AminetSourceTypes = $AminetSourceTypes            
+            CurrentBatch = $CurrentBatch
+            AminetMirrors  = $AminetMirrors
             HttpClientPowerShell = $Script:GUICurrentStatus.HttpClientPowerShell 
             HttpClientTurran = $Script:GUICurrentStatus.HttpClientTurran             
         }
@@ -65,300 +43,197 @@
         $Jobs += Start-ThreadJob -ThrottleLimit 50 -ArgumentList $ThreadArgs -ScriptBlock {
 
             param($Bundle)
-    
-            $PackageList = $Bundle.Packages
-            $Mirrors     = $Bundle.Mirrors
-            $CDTemporaryFiles = $Bundle.CDTemporaryFiles
-            $ADFTemporaryFiles = $Bundle.ADFTemporaryFiles
-            $WebPackagesDownloadLocation = $Bundle.WebPackagesDownloadLocation
-            $HSTImagerPath = $Bundle.HSTImagerPath
-            $TempFolder = $Bundle.TempFolder
-            $ParallelRunDebugLogFolderToUse = $Bundle.ParallelRunDebugLogFolderToUse
-            $SevenZipFilePath = $Bundle.SevenZipFilePath 
+            
+            $WebSourceTypes = $Bundle.WebSourceTypes
+            $GithubSourceTypes = $Bundle.GithubSourceTypes
+            $AminetSourceTypes = $Bundle.AminetSourceTypes 
+            $CurrentBatch = $Bundle.CurrentBatch
+            $AminetMirrors     = $Bundle.AminetMirrors
             $HttpClientTurran = $Bundle.HttpClientTurran
             $HttpClientPowerShell = $Bundle.HttpClientPowerShell
-            . .\Assets\Functions\Expand-ADF.ps1
-            . .\Assets\Functions\Expand-LZXArchive.ps1
-            . .\Assets\Functions\Expand-LhaArchive.ps1
-            . .\Assets\Functions\Test-ArchiveFileType.ps1
+                     
             . .\Assets\Functions\Get-AmigaFileWeb.ps1
             . .\Assets\Functions\Join-PathMulti.ps1
             . .\Assets\Functions\ProcessInstallFiles\Write-AmigaFilestoInterimDrive\Compare-FileHash.ps1
+            . .\Assets\Functions\Test-ArchiveFileType.ps1
 
-            $Results = [System.Collections.Generic.List[PSObject]]::new()
-            
-            $ThreadID = [System.Threading.Thread]::CurrentThread.ManagedThreadId
-            $DebugLog = join-path $ParallelRunDebugLogFolderToUse "Thread$($ThreadID)_ParallelJob_Debug.log"                    
-            $StartTime = [datetime]::Now
-            "$($StartTime.ToString('HH:mm:ss:ms'));Thread-$([System.Threading.Thread]::CurrentThread.ManagedThreadId);Starting Job" | Out-File $DebugLog -Append
+            $DownloadResults = [System.Collections.Generic.List[PSObject]]::new()
+
+            $JobResults = [PSCustomObject]@{
+                ThreadID = "Thread-$([System.Threading.Thread]::CurrentThread.ManagedThreadId)"
+                StartTime = [datetime]::Now
+                EndTime = $null
+                ElapsedTime = $null
+                DownloadResults = [System.Collections.Generic.List[PSObject]]::new()
+            }
        
-            foreach ($Line in $PackageList) {
-                $DownloadstoProcess = @()
-                $BypassExtractofDL = $false                
-                $Result_AIA = $null                
+            foreach ($Line in $CurrentBatch) {          
                 $Time = (Get-Date -Format "HH:mm:ss")
                 $ThreadDetails = "[Thread-$([System.Threading.Thread]::CurrentThread.ManagedThreadId)][$Time] Dedicated OS"
-                $FileNametoUse = if ($Line.SourceType -eq "UserFiles - Local - Archive" -or $Line.SourceType -eq "Local - Archive") { $Line.SourceLocation } else { $Line.OutputLocation }
-                $Result = [PSCustomObject]@{
+                $FileNamewithoutExtension = [System.IO.Path]::GetFileNameWithoutExtension($Line.OutputLocation)
+                $FileNameExtension = [System.IO.Path]::GetExtension($Line.OutputLocation)
+
+                $DownloadResult = [PSCustomObject]@{
                     Thread                             = $ThreadDetails
-                    FileName                           = $FileNametoUse
-                    CDParent                           = $Line.CDParent
-                    ArchivePassword                    = $null
-                    DownloadStatus                     = $null
-                    PerformHashCheckonDL               = $line.PerformHashCheck
-                    HashCheckFailed                    = $false 
+                    StartTime                          = $null
+                    EndTime                            = $null  
+                    ElapsedTime                        = $null     
+                    PackageName                        = $Line.PackageName             
+                    SourceType                         = $Line.SourceType 
+                    SourceLocation                     = $Line.SourceLocation
+                    OutputLocation                     = $Line.OutputLocation 
+                    URL                                = $Line.URL
+                    BackupURL                          = $Line.BackupURL
+                    PerformHashCheck                   = $Line.PerformHashCheck
+                    Hash                               = $Line.Hash 
+                    DownloadFileFlag                   = $Line.DownloadFileFlag
+                    RevisedDownloadURL                 = $line.RevisedDownloadURL
+                    DownloadDetails                    = [System.Collections.Generic.List[PSCustomObject]]::new()
                     DownloadSuccess                    = $false
-                    AiA                                = $false
-                    ExtractFiles                       = $false
-                    FileNamewithoutExtension           = $null
-                    UseLHASAFlag                       = $Line.UseLHASA
-                    FileNameExtension                  = $null
-                    ExtractionFolder                   = $null
-                    ExtractionSuccess                  = $false
-                    ExtractMessage                     = $null   
+                    FileNamewithoutExtension           = $FileNamewithoutExtension  
+                    FileNameExtension                  = $FileNameExtension
                 }
-    
-                $SourceTypesforDownload = @('Web - Aminet','Web - Github','Web - AminetSearch','Web','Web - Github Emu68 Documentation','Web - WHDLoadWrapper')
-                $Result.FileNameExtension = [System.IO.Path]::GetExtension($FileNametoUse)
-                $Result.FileNamewithoutExtension  = [System.IO.Path]::GetFileNameWithoutExtension($FileNametoUse)  
-                if ($Result.FileNameExtension -in @('.lha','.zip','.lzx','.iso','.adf')){
-                    $Result.ExtractFiles = $true
-                }
-                If ($Result.FileNameExtension -in @('.lha','.zip','.lzx')){
-                    $Result.ExtractionFolder = Join-PathMulti $WebPackagesDownloadLocation $Result.FileNamewithoutExtension -UseFullPath
-                }
-                elseif ($Result.FileNameExtension -eq '.adf'){
-                    $Result.ExtractionFolder = Join-PathMulti $ADFTemporaryFiles $Line.SourceLocation -UseFullPath             
-                }
-                if ($Line.SourceType -in $SourceTypesforDownload){
-                    if ($Line.DownloadFileFlag -eq $true) {
-                        $Result.DownloadStatus = "To Be Downloaded"                    
+                if ($DownloadResult.DownloadFileFlag  -eq $false) {
+                    $Timestamp = [datetime]::Now
+                    $Timestamp - $Timestamp
+                    $DownloadResult.DownloadSuccess = $true
+                    $DownloadResult.StartTime = $Timestamp
+                    $DownloadResult.EndTime = $Timestamp
+                    $DownloadResult.ElapsedTime = $DownloadResult.EndTime - $DownloadResult.StartTime
+                    
+                }       
+                elseif ($DownloadResult.DownloadFileFlag  -eq $true) {
+
+                    $Hash = if ($DownloadResult.PerformHashCheck -eq $true) { $DownloadResult.Hash } else { $null }
+
+                    $DownloadParams = @{
+                        URL                     = $DownloadResult.RevisedDownloadURL
+                        BackupURL               = $null
+                        LocationforDL           = $DownloadResult.OutputLocation
+                        AminetMirrors           = $null
+                        NumberofAttempts        = $null
+                        RunParallel             = $true
+                        HashtoCheck             = $Hash
+                        TurranClient            = $HttpClientTurran
+                        HttpClient              = $HttpClientPowerShell
                     }
-                    else {
-                        $Result.DownloadStatus = "Already Downloaded"
+
+                    if ( $DownloadResult.SourceType -in $AminetSourceTypes ) {
+                        $DownloadParams['AminetMirrors'] = $AminetMirrors
+                        $DownloadParams['NumberofAttempts'] = 1 
                     }
-                }
-                else {
-                    $Result.DownloadStatus = "Not Needed" 
-                }
-                if ($Result.DownloadStatus -eq "To Be Downloaded") {
-                    if ($Line.SourceType -match "Github"){
-                        $result.DownloadSuccess = (Get-AmigaFileWeb -URL $Line.RevisedDownloadURL -LocationforDL $Result.FileName -NumberofAttempts 3 -RunParallel $true -ParallelRunLogFolder $ParallelRunDebugLogFolderToUse -turranclient $HttpClientTurran -httpclient $HttpClientPowerShell)
-                    } 
-                    elseif ($Line.SourceType -match "Web - Aminet"){
-                        $result.DownloadSuccess = (Get-AmigaFileWeb -URL $Line.RevisedDownloadURL -AminetMirrors $Mirrors -LocationforDL $Result.FileName -BackupURL $Line.BackupURL -NumberofAttempts 3 -RunParallel $true -ParallelRunLogFolder $ParallelRunDebugLogFolderToUse -turranclient $HttpClientTurran -httpclient $HttpClientPowerShell)
+                    elseif ( $DownloadResult.SourceType -in $GithubSourceTypes ){
+                        $DownloadParams['NumberofAttempts'] = 3 
                     }
-                    else {
-                        $result.DownloadSuccess = (Get-AmigaFileWeb -URL $Line.RevisedDownloadURL -LocationforDL $Result.FileName -NumberofAttempts 3 -RunParallel $true -ParallelRunLogFolder $ParallelRunDebugLogFolderToUse -turranclient $HttpClientTurran -httpclient $HttpClientPowerShell)
+                    elseif ($DownloadResult.SourceType -in $WebSourceTypes ){
+                        $DownloadParams['NumberofAttempts'] = 3
+                        $DownloadParams['BackupURL'] =  $Line.BackupURL
                     }
-                    if ($result.DownloadSuccess -ne $true){
-                        Remove-Item -Path $Result.FileName -Force -ErrorAction SilentlyContinue
-                        $BypassExtractofDL = $true
-                    }
-                    if ($Result.PerformHashCheckonDL -eq $true){
-                        if ((Compare-FileHash -FiletoCheck $Result.FileName -HashtoCheck $Line.Hash -RunParallel $true) -eq $false){
-                            $Result.HashCheckFailed = $true
-                            Remove-Item -Path $Result.FileName -Force -ErrorAction SilentlyContinue
-                            $BypassExtractofDL = $true
-                        }
+                    
+                    $DownloadStatus = Get-AmigaFileWeb @DownloadParams
+                    $DownloadResult.StartTime = $DownloadStatus.StartTime
+                    $DownloadResult.EndTime = $DownloadStatus.EndTime 
+                    $DownloadResult.ElapsedTime = $DownloadStatus.ElapsedTime
+                    $DownloadResult.DownloadDetails = $DownloadStatus.Events
+                    $DownloadResult.DownloadSuccess = $DownloadStatus.SuccessFlag
+  
+                    if ($DownloadStatus.SuccessFlag -ne $true){
+                        Remove-Item -Path $DownloadResult.OutputLocation -Force -ErrorAction SilentlyContinue
                     }
                 }   
-                if ($Result.ExtractionFolder) {
-                    If (($Result.FileNameExtension -in @('.lha','.zip','.lzx')) -and (Test-Path $Result.ExtractionFolder -PathType Container)){
-                        Remove-Item $Result.ExtractionFolder -Recurse -Force
-                    }
-                    If (-not (Test-Path $Result.ExtractionFolder -PathType Container)){
-                        $null = New-Item $Result.ExtractionFolder -ItemType Directory
-                    }
-                } 
                                       
-                if ($Line.ArchiveinArchiveName){
-                    $FileName_AIA = join-path $Result.ExtractionFolder $Line.ArchiveinArchiveName
-                    $Result_AIA = [PSCustomObject]@{
-                        Thread                             = $ThreadDetails
-                        FileName                           = $FileName_AIA
-                        CDParent                           = $null
-                        ArchivePassword                    = $Line.ArchiveinArchivePassword
-                        DownloadStatus                     = "Not Needed" 
-                        PerformHashCheckonDL               = $null
-                        HashCheckFailed                    = $false 
-                        DownloadSuccess                    = $false
-                        AiA                                = $true
-                        ExtractFiles                       = $true
-                        FileNamewithoutExtension           = [System.IO.Path]::GetFileNameWithoutExtension($FileName_AIA)
-                        UseLHASAFlag                       = $null
-                        FileNameExtension                  = [System.IO.Path]::GetExtension($FileName_AIA)
-                        ExtractionFolder                   = join-path $Result.ExtractionFolder "AiA"
-                        ExtractionSuccess                  = $false   
-                        ExtractMessage                     = $null                     
-                    }                                                    
-                    if ($Result_AIA.ExtractionFolder) {
-                        If (-not (Test-Path $Result_AIA.ExtractionFolder -PathType Container)){
-                            $null = New-Item $Result_AIA.ExtractionFolder -ItemType Directory
-                        }      
-                    }                     
-                }
-                if ($BypassExtractofDL -eq  $true){
-                    #"$([datetime]::Now.ToString('HH:mm:ss:ms'));Thread-$([System.Threading.Thread]::CurrentThread.ManagedThreadId);Unable to DL: $($Line.RevisedDownloadURL)" | Out-File $DebugLog -Append 
-                    $DownloadstoProcess = @()    
-                }
-                else {
-                    $DownloadstoProcess = @($Result)
-                    if ($null -ne $Result_AIA) {
-                        $DownloadstoProcess += $Result_AIA          
-                    }
-                }
-                if ($DownloadstoProcess){
-                    foreach ($DownloadtoProcess in $DownloadstoProcess) {
-                        if ($DownloadtoProcess.FileNameExtension -eq '.adf'){
-                            Expand-ADF -Path $DownloadtoProcess.FileName -DestinationPath $DownloadtoProcess.ExtractionFolder -Quiet
-                            If ($DownloadtoProcess.AiA){ 
-                                $Result_AIA.ExtractionSuccess = $true
-                            }
-                            else {
-                                $Result.ExtractionSuccess = $true
-                            }                                
-                        }                          
-                        elseif ($DownloadtoProcess.FileNameExtension -eq '.lha'){
-                            Expand-LhaArchive -Path $DownloadtoProcess.FileName -DestinationPath $DownloadtoProcess.ExtractionFolder -ReplaceChar "_" -Quiet -NoProgress
-                            If ($DownloadtoProcess.AiA){
-                                $Result_AIA.ExtractionSuccess = $true
-                            }
-                            else {
-                                $Result.ExtractionSuccess = $true
-                            }                                     
-                        }
-                        elseif ($DownloadtoProcess.FileNameExtension -eq '.lzx'){
-                            if (-not (Expand-LzxArchive -Path $DownloadtoProcess.FileName -DestinationPath $DownloadtoProcess.ExtractionFolder -Quiet)){
-                                    If ($DownloadtoProcess.AiA){
-                                        $Result_AIA.ExtractionSuccess = $false
-                                        $Result_AIA.ExtractMessage = $OutputMessage
-                                    }
-                                    else {
-                                        $Result.ExtractionSuccess = $false
-                                        $Result.ExtractMessage = $OutputMessage
-                                    }                                    
-                            }
-                            else {
-                                    If ($DownloadtoProcess.AiA){
-                                        $Result_AIA.ExtractionSuccess = $true
-                                    }
-                                    else {
-                                        $Result.ExtractionSuccess = $true
-                                    }   
-                            }
-                        }                                                               
-                        else{
-                            if ($DownloadtoProcess.ArchivePassword){
-                                $OutputMessage = & $SevenZipFilePath "x" "-o$($DownloadtoProcess.ExtractionFolder)" "-p$($DownloadtoProcess.ArchivePassword)" "$($DownloadtoProcess.FileName)" "-y" 2>&1              
-                            }
-                            else {
-                                $OutputMessage = & $SevenZipFilePath "x" "-o$($DownloadtoProcess.ExtractionFolder)" "$($DownloadtoProcess.FileName)" "-y" 2>&1                     
-                            } 
-                            if ($LASTEXITCODE -ne 0) {
-                                If ($DownloadtoProcess.AiA){
-                                    $Result_AIA.ExtractionSuccess = $false
-                                    $Result_AIA.ExtractMessage = $OutputMessage
-                                }
-                                else {
-                                    $Result.ExtractionSuccess = $false
-                                    $Result.ExtractMessage = $OutputMessage
-                                }
-                            }
-                            else {
-                                If ($DownloadtoProcess.AiA){
-                                    $Result_AIA.ExtractionSuccess = $true
-                                }
-                                else {
-                                    $Result.ExtractionSuccess = $true
-                                }                                                         
-                            }                       
-                        }  
-                    }
-                }
-                $Results.Add($Result)
-                if ($null -ne $Result_AIA) {
-                    $Results.Add($Result_AIA)
-                }                
+                $DownloadResults.Add($DownloadResult)
+           
             }
-            
-            Write-Output $Results   
-
-            $EndTime = [datetime]::Now
-            $ElapsedTime = ($EndTime - $StartTime)
-            "$($EndTime.ToString('HH:mm:ss:ms'));Thread-$([System.Threading.Thread]::CurrentThread.ManagedThreadId);Elapsed Time: $($ElapsedTime.TotalSeconds)  Finished Job" | Out-File $DebugLog -Append
+                        
+            $JobResults.EndTime = [datetime]::Now 
+            $JobResults.ElapsedTime = ($JobResults.EndTime - $JobResults.StartTime) 
+            $JobResults.DownloadResults = $DownloadResults
+            Write-Output $JobResults  
         }        
     }
 
-     $totalJobs = $jobs.Count
-    
-    Write-InformationMessage -Message "Downloading files and/or extracting where necessary" -NewLineAfter
-    Write-InformationMessage -Message "Processing $totalJobs batches..."
-
-    # Use a tracker that only INCREASES
-    $maxFinished = 0
-    
-    while ($maxFinished -lt $totalJobs) {
-       # We only count jobs that are in a terminal state
-       $currentFinished = ($jobs | Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' }).Count
-       
-       # Only update the UI if we have made actual progress
-       if ($currentFinished -gt $maxFinished) {
-           $maxFinished = $currentFinished
-       }
-
-       $percentComplete = [Math]::Min(100, [int](($maxFinished / $totalJobs) * 100))
-       
-       Write-Progress -Activity "Processing Batches" `
-                   -Status "$maxFinished / $totalJobs batches done" `
-                   -PercentComplete $percentComplete
-
-        Start-Sleep -Milliseconds 400
-                   
+    $totalJobs = $jobs.Count
+    $activeJobs = [System.Collections.Generic.List[psobject]]::new()
+    foreach ($job in $jobs) {
+        [void]$activeJobs.Add($job)
     }
-    
-    Write-Progress -Activity "Processing Batches" -Completed
-    
-    Write-InformationMessage -Message "Processing complete" -NewLineBefore
-
-    $results = $jobs | Receive-Job
-    $jobs | Remove-Job -Force
-    
-    #$elapsed = $stopwatch.Elapsed
-
-    $DebugLogFilePath = Join-PathMulti $Script:Settings.LogFolder "$((Split-Path -path $Script:Settings.LogLocation -Leaf).Split('_')[0])_ParallelRunDebugLog.txt" -UseFullPath
      
-    Get-CombinedDownloadLogs -Path $ParallelRunDebugLogFolder | Out-File $DebugLogFilePath 
-    
+    $completedCount = 0
+
+    Write-OSInstallLines
+
+    Write-FoldersandIcons
+
+    $Script:GUICurrentStatus.ListofPackagesLocal | ForEach-Object {
+        Write-PackageInstallLines -SourceLocationToProcess $_.SourceLocation -SourceType $_.SourceType
+    }
+          
+    while ($activeJobs.Count -gt 0) {
+        $finishedJob = $activeJobs | Wait-Job -Any        
+        if ($finishedJob) {
+            # Capture output from the finished thread job
+            $jobOutput = Receive-Job -Job $finishedJob
+            Remove-Job -Job $finishedJob -Force
+            [void]$activeJobs.Remove($finishedJob)
+            $completedCount ++
+
+            foreach ($line in $jobOutput.DownloadResults)  {
+                $hasFailure = if ($line.DownloadFileFlag -eq $true -and $line.DownloadSuccess -eq $false) { $true } else { $false }
+                $FileName = $line.SourceLocation
+                $Package = $line.Package
+                break 
+            }
+
+            if ($hasFailure) {
+                $Script:GUICurrentStatus.RunParallelInstalljob = $false
+                Write-ErrorMessage "Error in download batch from Thread $($jobOutput.ThreadID) for package(s): `"$Package`" file: `"$FileName`"! Halting additional processing."
+                Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
+                exit
+            }
+            
+            if ($jobOutput) {
+                [void]$Results.Add($jobOutput)
+                if ($Script:GUICurrentStatus.RunParallelInstalljob -eq $true){
+                    Invoke-SequentialFileOperation -JobResultPayload $jobOutput -JobNumber $completedCount -TotalJobs $totalJobs
+                }
+            }
+
+        }
+    }
+        
+    Write-InformationMessage -Message "Processing complete" -NewLineBefore
+       
+    $stopwatch.Stop()  # Stop timer
+    $Elapsed = $stopwatch.Elapsed
 
     $IsError = $false
 
-    Write-InformationMessage -Message "Results of the download process:" -NewLineBefore -NewLineAfter
-
-    $results.foreach({
-        if ($_.DownloadStatus -eq "To Be Downloaded"){
-            if ($_.DownloadSuccess -eq $false){
-                Write-ErrorMessage -Message "$($_.FileName) failed to download."
-                $IsError = $true
+    Write-InformationMessage -Message "The results of the downloads were:" -NewLineBefore
+    
+    $results | Get-DownloadSummary | ForEach-Object {
+        if ($_.DownloadFileFlag -eq $false) {
+             Write-InformationMessage "File: `"$($_.Filename)`" already existed and was not re-downloaded" 
+        }
+        else {
+            if ($_.Success -eq $true){
+                $TotalSeconds = [Math]::Round(([timespan]($_.Duration)).TotalSeconds,2)
+                Write-InformationMessage "Downloaded `"$($_.Filename)`" in $TotalSeconds seconds. $($_.Message)"
             }
-            if ($_.HashCheckFailed -eq $true){
-                Write-ErrorMessage -Message "$($_.FileName) failed the hash check."
+            else {         
+                Write-ErrorMessage "Error with File: `"$($_.Filename)`"! Thread was: `"$($_.ThreadID)`". Error messages were: $($_.Message)"
                 $IsError = $true
             }
         }
-        if ($_.ExtractFiles -eq $true){
-            if ($_.ExtractionSuccess -eq $false){
-                Write-ErrorMessage -Message "There was an error extracting $($_.FileName)."
-                $IsError = $true                
-            }
-        }
-    })
+    }
 
     if ($IsError -eq $true){
         exit
     }
     else {
-         Write-InformationMessage -Message "All files downloaded and/or extracted where applicable" 
+        $TotalTime = [Math]::Round($Elapsed.TotalSeconds,2)
+        Write-InformationMessage -Message "All files downloaded where applicable. Total time of processing was $TotalTime seconds." 
     }
-                
+    
+    return           
 }          

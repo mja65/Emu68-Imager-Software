@@ -6,10 +6,13 @@ function Export-TextFile {
         $DatatoExport,
         [switch]$AddLineFeeds
     )
-    Write-InformationMessage -Message "Exporting file $ExportFile"
+    
+    $EncodingMessage = if ($Amiga) { " with Amiga (iso-8859-1) encoding" } elseif ($PC) { " with PC (UTF-8) encoding" } 
+    $LineFeedMessage = if ("AddLineFeeds") { " and added line feeds (LF)" } else { $null }
+ 
+    Write-InformationMessage -Message "Exporting file $($ExportFile)$($EncodingMessage)$($LineFeedMessage)."
 
     if ($AddLineFeeds){
-        Write-InformationMessage -Message "Adding line feeds to file $ExportFile"
         $DatatoExportRevised = $DataToExport.Replace("`r", "")
         $ContentToExport = $DatatoExportRevised -join "`n"
     }
@@ -23,7 +26,14 @@ function Export-TextFile {
     elseif ($PC){
         $Encoding = New-Object System.Text.UTF8Encoding($false)        
     }
-    
+   
+    if ($Script:GUICurrentStatus.FilesInstalledOnImage.Contains($ExportFile)){
+        Write-WarningMessage -Message "$ExportFile already exists! File will be overwritten."
+    }
+    else {
+        $null = $Script:GUICurrentStatus.FilesInstalledOnImage.Add($ExportFile)            
+    }
+        
     [System.IO.File]::WriteAllText($ExportFile,$ContentToExport,$Encoding)
 
 }

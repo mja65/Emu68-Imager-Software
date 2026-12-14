@@ -1,126 +1,97 @@
 function Start-HSTCommands {
+    [CmdletBinding()]
     param (
+        [Parameter(Mandatory)]
         $HSTScript,
-        $Section,
-        $ActivityDescription,
-        $TotalSteps,
-        [switch]$ReportActualSteps,
-        [switch]$ReportTime,
-        [switch]$DebugFlag
+        [switch]$ReportTime
     )
-    
-    If ($DebugFlag){
-        $LogNameDateTime = (Get-Date -Format yyyyMMddHHmmss).tostring()
-        $DetailedLogLocation = join-pathMulti $Script:Settings.LogFolder "$LogNameDateTime`_HSTAmigaDebugLog.txt" -UseFullPath
-    }
-    elseif ($Script:Settings.HSTDetailedLogEnabled -eq $true){
-        $DetailedLogLocation = $Script:Settings.HSTDetailedLogLocation
-    }
-     
-    $loggingEnabled = ($Script:Settings.HSTDetailedLogEnabled -eq $true) -or ($DebugFlag)
 
-    if (-not ($TotalSteps) -and ($Section)){
-        
-        $TotalStepstoUse = 0        
-        $Section -split (";") | ForEach-Object {
-            if (-not ($Script:GUICurrentStatus.ProgressBarMarkers.$_)){
-                $StepsinSection = 1                
-            }
-            else {
-                $StepsinSection = $Script:GUICurrentStatus.ProgressBarMarkers.$_
-            }
-            $TotalStepstoUse += $StepsinSection            
-        }        
-    }
-    else {
-        $TotalStepstoUse = $TotalSteps 
+    # $HSTScript = $HSTImagerCommandstoProcess
+
+    $imagerDir = [System.IO.Path]::GetFullPath((Split-Path -Path $Script:ExternalProgramSettings.HSTImagerPath -Parent))
+
+    $HSTCommandScriptPath = Join-PathMulti $Script:Settings.TempFolder "HSTCommandstoRun.txt" -UseFullPath
+
+    if (Test-Path -LiteralPath $HSTCommandScriptPath ) {
+        Remove-Item -LiteralPath $HSTCommandScriptPath  -Force
     }
 
-    $HSTCommandScriptPath = "$($Script:Settings.TempFolder)\HSTCommandstoRun.txt"
-    $Arguments = "script `"$HSTCommandScriptPath`""
-    
-    if (Test-Path $HSTCommandScriptPath){
-        $null = Remove-Item -Path $HSTCommandScriptPath
-    }     
-        
-    $HSTScript.Command | Out-File -FilePath $HSTCommandScriptPath -Force
-    
-    Write-InformationMessage -Message "Running HST Imager for the following arguments: [$Arguments]"
-    
-    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
-    
-    $startInfo.FileName = $([System.IO.Path]::GetFullPath("$($Script:ExternalProgramSettings.HSTImagerPath)"))
-    $startInfo.Arguments = $Arguments
-    $startInfo.RedirectStandardOutput = $true
-    $startInfo.UseShellExecute = $false
-    $startInfo.CreateNoWindow = $true
-    
-    $process = New-Object System.Diagnostics.Process
-    $process.StartInfo = $startInfo
-    
-    if ($loggingEnabled){
-        $streamWriter = [System.IO.StreamWriter]::new($DetailedLogLocation, $true)  # Open StreamWriter to file
-        $line = "Log entries for: HST Imager ran with the following arguments [$Arguments] - START"
-        $streamWriter.WriteLine($line)
-        $streamWriter.WriteLine()
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllLines($HSTCommandScriptPath , [string[]]$HSTScript.Command, $utf8NoBom)
+
+    $TotalCommands = $HSTScript.Command.Count
+    $CurrentCommand = [int]0
+
+    $startInfo = [System.Diagnostics.ProcessStartInfo]@{
+        FileName               = [System.IO.Path]::GetFullPath($Script:ExternalProgramSettings.HSTImagerPath)
+        Arguments              = "script `"$HSTCommandScriptPath`""
+        RedirectStandardOutput = $true
+        RedirectStandardError  = $true
+        UseShellExecute        = $false
+        CreateNoWindow         = $true
     }
-    
-    if ($ReportTime -eq $true){
-        # Start timer
+
+    $process = [System.Diagnostics.Process]@{
+        StartInfo = $startInfo
+    }
+
+    $stopwatch = $null
+    if ($ReportTime) {
         $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     }
-    
-    $process.Start() | Out-Null
-    
-    $currentStep = 0
-    
-    while (($line = $process.StandardOutput.ReadLine()) -ne $null) {
-        if ($loggingEnabled){
-            $streamWriter.WriteLine($line) 
-        }
-        if ($line -match '\[.*?ERR\]') {
-            Write-ErrorMessage -Message "Error running HST Imager to write image! Error was: $line"
 
-            Write-Progress -Activity $ActivityDescription -Completed
-            if ($loggingEnabled){
-                $streamWriter.Close()   # Close the StreamWriter so file is saved properly
+    $stdErrTask = $null
+
+    try {
+        $null = $process.Start()
+        $stdErrReader = $process.StandardError
+
+        $stdErrTask = $process.StandardError.ReadToEndAsync()
+
+        while ($null -ne ($line = $process.StandardOutput.ReadLine())) {
+            if ($line -match '\[CMD\]') {
+                $cmdText = ($line -replace '^.*?\[CMD\]\s*', '').Trim()
+                If ($CurrentCommand -ne 0){
+                    Write-InformationMessage -Message "(#$CurrentCommand/#$TotalCommands) - Running command $cmdText"                
+                }
+                $CurrentCommand ++
             }
-            
-            Write-ErrorMessage -Message "Examine the HST script run at $([System.IO.Path]::GetFullPath($HSTCommandScriptPath)) for issues. Running this script on a terminal with Admin access by navigating"
-            Write-ErrorMessage -Message "to the HST Imager folder at `"$([System.IO.Path]::GetFullPath((split-path $Script:ExternalProgramSettings.HSTImagerPath -Parent)))`" and running the command:"
-            Write-ErrorMessage -Message "HST.imager -script `"$([System.IO.Path]::GetFullPath($HSTCommandScriptPath))`" "
-            Write-ErrorMessage -Message "will retry the attempt to write the image and show a log with more detailed information."
-            exit            
+            if ($line -match '\[.*?ERR\]') {
+                Write-ErrorMessage -Message "Error running HST Imager to write image! Error was: $line"
+                Write-ErrorMessage -Message "Examine the HST script at `"$fullScriptPath`" for issues."
+                Write-ErrorMessage -Message "Run an elevated terminal in `"$imagerDir`" with: HST.imager $arguments"
+                throw "HST Imager reported an error: $line"
+            }
         }
-        if ($line -match '\[.*?INF\]') {
-            $currentStep ++
-            $newpercent =  [math]::Min([math]::Floor(($currentStep / $TotalStepstoUse) * 100), 100)
-            if ($newPercent -ne $percentComplete) {
-                $percentComplete = $newPercent
-                Write-Progress -Activity $ActivityDescription -Status "$percentcomplete% complete" -PercentComplete $percentComplete
-            }
+
+        $process.WaitForExit()
+        $stdErr = if ($stdErrTask) { $stdErrTask.GetAwaiter().GetResult() } else { "" }
+
+        if ($process.ExitCode -ne 0) {
+            throw "HST Imager exited with code $($process.ExitCode). $($stdErr.Trim())"
         }
     }
-    
-    if ($ReportActualSteps -eq $true){
-        Write-Host "Total Number of steps used for reporting: $TotalStepstouse. Actual steps was: $currentStep. Difference was $($currentStep-$TotalStepstoUse)"
+    finally {
+        if ($stopwatch -and $stopwatch.IsRunning) {
+            $stopwatch.Stop()
+        }
+        if ($process -and -not $process.HasExited) {
+            try { $process.Kill() } catch {}
+        }
+        if ($stdErrTask -and -not $stdErrTask.IsCompleted) {
+            try { $stdErrTask.Wait(1000) | Out-Null } catch {}
+        }
+        if ($stdErrTask) {
+            $stdErrTask.Dispose()
+        }
+        if ($process) {
+            $process.Dispose()
+        }
     }
-    
-    $process.WaitForExit()
-    
-    if ($ReportTime -eq $true){
-        $stopwatch.Stop()  # Stop timer
+
+    if ($ReportTime -and $stopwatch) {
         $elapsed = $stopwatch.Elapsed
         $formatted = "{0}h {1}m {2}s" -f $elapsed.Hours, $elapsed.Minutes, $elapsed.Seconds
-        Write-InformationMessage -Message "Total time to run section $Section was: $formatted" 
+        Write-InformationMessage -Message "Total time to run was: $formatted"
     }
-    
-    if ($loggingEnabled){
-        $line = "Log entries for: HST Imager ran with the following arguments [$Arguments] - FINISH"
-        $streamWriter.WriteLine($line)
-        $streamWriter.WriteLine()
-        $streamWriter.Close()   # Close the StreamWriter so file is saved properly
-    }
-    
-    Write-Progress -Activity $ActivityDescription -Completed
 }

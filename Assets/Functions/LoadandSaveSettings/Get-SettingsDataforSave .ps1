@@ -98,8 +98,8 @@ function Get-SettingsDataforSave {
         $Output += "RDBDetails;NOTAVAILABLE"
     }
   
-    $Output += "MBR Partition Details:"
-    $Output += "MBRPartitionHeader;Type;PartitionName;ImportedFilesSpaceBytes;VolumeName;StartingPositionBytes;PartitionSizeBytes;PartitionType;DefaultGPTMBRPartition;PartitionSubType;PartitionTypeGPTMBRorAmiga;Name;ImportedFilesPath "
+    $Output += "GPTMBR Partition Details:"
+    $Output += "GPTMBRPartitionHeader;Type;PartitionName;ImportedFilesSpaceBytes;VolumeName;StartingPositionBytes;PartitionSizeBytes;PartitionType;DefaultGPTMBRPartition;PartitionSubType;PartitionTypeGPTMBRorAmiga;Name;ImportedFilesPath "
     $GPTMBRPartitions = $Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries
     if ($GPTMBRPartitions){
         $GPTMBRPartitions | ForEach-Object {

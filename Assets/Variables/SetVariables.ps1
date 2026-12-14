@@ -12,15 +12,12 @@ $Script:Settings = [PSCustomObject]@{
     DiskWidthPixels = 1000
     DiskHeightPixels = 80
     GPTMBROverheadBytes = 1048576+50688 # Allowing for partition to start at sector 2048 and leave space HST Imager appears to require
-    MBRFirstPartitionStartSector = 2048
     PartitionPixelBuffer = 5 # To account for not exact mouse pointer precision
-    AmigaWorkDiskIconXPosition = 15
-    AmigaWorkDiskIconYPosition = 4
-    AmigaWorkDiskIconYPositionSpacing = 56 
-    AmigaWorkDiskDrawerX = 50
-    AmigaWorkDiskDrawerY = 50
-    AmigaWorkDiskDwidth = 500
-    AmigaWorkDiskDHeight = 160
+    AmigaDiskIconXPosition = [int]15
+    AmigaDiskIconYPosition =[int]4
+    AmigaDiskIconYPositionSpacing = [int]5 
+    AmigaDiskIconWidth = [int]64
+    AmigaDiskIconHeight = [int]64
     Version = $null
     PowershellVersion = "$($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"           
     NetFrameworkrelease = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' -Name Release).Release
@@ -47,6 +44,7 @@ $Script:Settings = [PSCustomObject]@{
     DefaultROMLocation = '.\UserFiles\Kickstarts'
     DownloadedFileSystems = '.\UserFiles\FileSystems'
     DefaultAmigaFileSystemLocation = '.\Assets\AmigaFileSystems'
+    GithubReleaseCSVURL  = "https://github.com/mja65/Emu68-Imager-SupportingFiles/releases/download/GithubReleaseCSV/SoftwareReleases.csv"
     InputFiles = [PSCustomObject]@{
         InputFileSpreadsheetURL = 'https://docs.google.com/spreadsheets/d/1GeggL_zOH4MpJs-Kx0ywXR6RyOwLbp7Wb0_9qcTYftw/'
         GID = '765528653'
@@ -57,7 +55,6 @@ $Script:Settings = [PSCustomObject]@{
     TotalNumberofSubTasks = $null
     CurrentSubTaskNumber = $null
     CurrentSubTaskName = $null
-    ProgressBarMarkers = [System.Collections.Generic.List[PSCustomObject]]::New()
     LogFolder = '.\Logs'
     LogLocation = $null
     HSTDetailedLogEnabled = $false
@@ -72,42 +69,26 @@ $Script:Settings = [PSCustomObject]@{
 
 $Script:InputCSVs = [PSCustomObject]@{}
 
-#$Script:Settings.ProgressBarMarkers = [System.Collections.Generic.List[PSCustomObject]]::New()
-
-$Script:Settings.ProgressBarMarkers.Add([PSCustomObject]@{
-    KickstartVersion = [System.Version]"3.1"
-    ExtractOSFiles = [int]2000
-    CopyIconFiles = [int]$null
-    NewDiskorImage = [int]1
-    DiskStructures = [int]10
-    CopyImportedFiles = [int]$null
-    WriteFilestoDisk = [int]4535
-    AdjustParametersonImportedRDBPartitions = [int]$null
-})
-
-$Script:Settings.ProgressBarMarkers.Add([PSCustomObject]@{
-    KickstartVersion = [System.Version]"3.2"
-    ExtractOSFiles = [int]3930
-    CopyIconFiles = [int]$null
-    NewDiskorImage = [int]1
-    DiskStructures = [int]10
-    CopyImportedFiles = [int]$null
-    WriteFilestoDisk = [int]6795
-    AdjustParametersonImportedRDBPartitions = [int]$null
-})
-
-$Script:Settings.ProgressBarMarkers.Add([PSCustomObject]@{
-    KickstartVersion = [System.Version]"3.9"
-    ExtractOSFiles = [int]5930
-    CopyIconFiles = [int]$null
-    NewDiskorImage = [int]1
-    DiskStructures = [int]10
-    CopyImportedFiles = [int]$null
-    WriteFilestoDisk = [int]2983
-    AdjustParametersonImportedRDBPartitions = [int]$null
-})
-
 $Script:GUICurrentStatus = [PSCustomObject]@{
+    AmigaGithubReleases = $null
+    WBConfigPrefsBytes = $null
+    ScreenModePrefsBytes = $null
+    FolderstoAdd = $null
+    SupportingFiles = [System.Collections.Generic.List[PSObject]]::new()
+    ListofInfoFilestoChange = $null
+    ListofScriptstoChange = $null
+    ListofScriptstoModifyFilePath = $null
+    FilesInstalledOnImage = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    CreatedDirectoriesonImage = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    AmigaScriptstoModify = [System.Collections.Generic.List[PSObject]]::new()
+    AmigaIconstoModify = [System.Collections.Generic.List[PSObject]]::new() 
+    AmigaDefaultIcons = [System.Collections.Generic.List[PSObject]]::new()
+    RunParallelInstalljob = $null
+    ListofOSFilestoInstall = $null
+    ListofPackageFilestoInstall = [System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[psobject]]]::new([System.StringComparer]::OrdinalIgnoreCase) 
+    ListofPackagesLocal = $null 
+    ListofPackagestoDownload = $null
+    InstallMediaLookup = @{}
     HttpClientPowerShell = [System.Net.Http.HttpClient]::new()
     HttpClientTurran = [System.Net.Http.HttpClient]::new()
     LastSelectedPackage = $null
@@ -128,18 +109,6 @@ $Script:GUICurrentStatus = [PSCustomObject]@{
     LastMouseMoveUpdateTime = [DateTime]::MinValue
     FileBoxOpen = $false
     RunMode = $null
-    ProgressBarMarkers = New-Object System.Collections.ArrayList
-    HSTImagerCommandstoProcess = [PSCustomObject]@{     
-        NewDiskorImage = [System.Collections.Generic.List[PSCustomObject]]::New()
-        DiskStructures = [System.Collections.Generic.List[PSCustomObject]]::New()
-        WriteFilestoDisk = [System.Collections.Generic.List[PSCustomObject]]::New() 
-    }
-    HSTAmigaCommandstoProcess = [PSCustomObject]@{
-        UpdateDefaultIcons = [System.Collections.Generic.List[PSCustomObject]]::New()  
-        AdjustIcons = [System.Collections.Generic.List[PSCustomObject]]::New() 
-        ModifyToolTypes = [System.Collections.Generic.List[PSCustomObject]]::New()    
-        ReplaceToolTypes = [System.Collections.Generic.List[PSCustomObject]]::New()   
-    }
     NewPartitionDefaultScale = $null
     NewPartitionMinimumSizeBytes = $null
     NewPartitionMaximumSizeBytes = $null
@@ -151,7 +120,7 @@ $Script:GUICurrentStatus = [PSCustomObject]@{
     IssuesFoundBeforeProcessing = New-Object System.Data.DataTable
     ProcessImageStatus = $false
     ProcessImageConfirmedbyUser = $false
-    PathstoRDBPartitions = [System.Collections.Generic.List[PSCustomObject]]::New()
+    PathstoRDBPartitions = [System.Collections.Generic.List[PSCustomObject]]::New() 
     StartTimeForRunningInstall = $null
     EndTimeForRunningInstall  = $null
     SelectedPhysicalDiskforImport = $null
@@ -171,8 +140,6 @@ $Script:GUICurrentStatus = [PSCustomObject]@{
     ActionToPerform = $null
     SelectedAmigaPartition = $null
     PartitionHoveredOver = $null
-#   MBRPartitionContextMenuEnabled = $false
-#    AmigaPartitionContextMenuEnabled = $false
 }
 
 $Script:GUICurrentStatus.HttpClientPowerShell.DefaultRequestHeaders.UserAgent.ParseAdd("PowerShellHttpClient")
@@ -330,8 +297,6 @@ $Script:GUIPartitionVisuals = @(
 )
 
 $Script:ExternalProgramSettings = [PSCustomObject]@{
-    SevenZipFilePath = '.\Programs\7z\7z.exe'
     HSTImagerPath = '.\Programs\HSTImager\hst.imager.exe'
-    HSTAmigaPath =  '.\Programs\HSTAmiga\Hst.amiga.exe'
     CapCLIPath = '.\Programs\Capitoline\Capitoline'
 }

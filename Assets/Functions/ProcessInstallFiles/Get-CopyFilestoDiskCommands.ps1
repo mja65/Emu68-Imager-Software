@@ -2,13 +2,10 @@ function Get-CopyFilestoDiskCommands {
     param (
 
     )
-        
-    $Script:Settings.CurrentSubTaskNumber ++
-    $Script:Settings.CurrentSubTaskName = "Getting commands for copying Files to Amiga Partitions" 
+
+    $CopyFilestoDiskCommands = [System.Collections.Generic.List[PSCustomObject]]::New()
     
-    Write-StartSubTaskMessage
-    
-    $FAT32Partitions = (@($Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries)).Partition.where({$_.PartitionSubType -eq 'FAT32'})
+    $FAT32Partitions = (@($Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries)).Partition.where({$_.PartitionSubType -eq 'FAT32' -or $_.PartitionSubType -eq 'System'})
 
     $MBRNumber = 1
 
@@ -18,10 +15,10 @@ function Get-CopyFilestoDiskCommands {
         $HSTDestinationPath = if ($Script:GUIActions.OutputType -eq "Image") { "`"$DestinationPath`"" } else { $DestinationPath }
         #Write-debug "SourcePath is: $SourcePath DestinationPath is: $DestinationPath"
         Write-InformationMessage -Message "Adding commands for copying file(s) to $($_.VolumeName)"
-        $Script:GUICurrentStatus.HSTImagerCommandstoProcess.WriteFilestoDisk += [PSCustomObject]@{
+        $CopyFilestoDiskCommands.Add([PSCustomObject]@{
             Command = "fs copy `"$SourcePath\`*`" $HSTDestinationPath --makedir TRUE --recursive TRUE --uaemetadata UaeFsDb --force TRUE"                
             Sequence = 5
-        }        
+        })        
         $MBRNumber ++
     })
     
@@ -30,19 +27,20 @@ function Get-CopyFilestoDiskCommands {
     }
         
     $Script:GUICurrentStatus.PathstoRDBPartitions.ForEach({
-        $MBRNumber = $_.MBRPartitionNumber
+        $GPTMBRNumber = $_.GPTMBRPartitionNumber
         $RDBDeviceName = $_.DeviceName
-        $DestinationPath = "$($Script:GUIActions.OutputPath)\MBR\$MBRNumber\rdb\$RDBDeviceName"
+        $DestinationPath = "$($Script:GUIActions.OutputPath)\$($($Script:GUIActions.Disktype).ToLowerInvariant())\$GPTMBRNumber\rdb\$RDBDeviceName"
         $HSTDestinationPath = if ($Script:GUIActions.OutputType -eq "Image") { "`"$DestinationPath`"" } else { $DestinationPath }
         $DriveName = If ($_.DefaultWorkbenchPartition -eq $true) {"System"} else {$_.VolumeName}
         $SourcePath = Join-PathMulti $Script:Settings.InterimAmigaDrives $DriveName -UseFullPath
         #Write-debug "SourcePath is: $SourcePath DestinationPath is: $DestinationPath"
         Write-InformationMessage -Message "Adding commands for copying file(s) to $RDBDeviceName for Drive $DriveName"
-        $Script:GUICurrentStatus.HSTImagerCommandstoProcess.WriteFilestoDisk += [PSCustomObject]@{
+        $CopyFilestoDiskCommands.Add([PSCustomObject]@{
             Command = "fs copy `"$SourcePath\`*`" $HSTDestinationPath --makedir TRUE --recursive TRUE --uaemetadata UaeFsDb --force TRUE"                
             Sequence = 5
-        }
+        })
             
     })  
-   
+ 
+    return $CopyFilestoDiskCommands
 }

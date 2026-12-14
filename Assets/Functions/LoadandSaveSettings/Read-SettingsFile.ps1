@@ -8,17 +8,33 @@ function Read-SettingsFile {
 
    $Script:GUICurrentStatus.LoadingSettings = $true
    
+   $Script:GUICurrentStatus.AmigaGithubReleases = $null
+   $Script:GUICurrentStatus.WBConfigPrefsBytes = $null
+   $Script:GUICurrentStatus.ScreenModePrefsBytes = $null
+   $Script:GUICurrentStatus.FolderstoAdd = $null
+   $Script:GUICurrentStatus.SupportingFiles = [System.Collections.Generic.List[PSObject]]::new()
+   $Script:GUICurrentStatus.ListofInfoFilestoChange = $null
+   $Script:GUICurrentStatus.ListofScriptstoChange = $null
+   $Script:GUICurrentStatus.ListofScriptstoModifyFilePath = $null
+   $Script:GUICurrentStatus.FilesInstalledOnImage = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+   $Script:GUICurrentStatus.CreatedDirectoriesonImage = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+   $Script:GUICurrentStatus.AmigaScriptstoModify = [System.Collections.Generic.List[PSObject]]::new()
+   $Script:GUICurrentStatus.AmigaDefaultIcons = [System.Collections.Generic.List[PSObject]]::new()
+   $Script:GUICurrentStatus.RunParallelInstalljob = $null
+   $Script:GUICurrentStatus.ListofOSFilestoInstall = $null
+   $Script:GUICurrentStatus.ListofPackageFilestoInstall = [System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[psobject]]]::new([System.StringComparer]::OrdinalIgnoreCase) 
+   $Script:GUICurrentStatus.ListofPackagestoDownload = $null
+   $Script:GUICurrentStatus.ListofPackagesLocal = $null 
+   $Script:GUICurrentStatus.InstallMediaLookup = @{}
+   $Script:GUICurrentStatus.HttpClientPowerShell = [System.Net.Http.HttpClient]::new()
+   $Script:GUICurrentStatus.HttpClientTurran = [System.Net.Http.HttpClient]::new()
    $Script:GUICurrentStatus.LastSelectedPackage = $null
    $Script:GUICurrentStatus.CurrentlySelectedPackage = $null
-   $Script:GUICurrentStatus.HSTImagerCommandstoProcess.NewDiskorImage = [System.Collections.Generic.List[PSCustomObject]]::New()
-   $Script:GUICurrentStatus.HSTImagerCommandstoProcess.DiskStructures = [System.Collections.Generic.List[PSCustomObject]]::New()
-   $Script:GUICurrentStatus.HSTImagerCommandstoProcess.WriteFilestoDisk = [System.Collections.Generic.List[PSCustomObject]]::New()
    $Script:GUICurrentStatus.AmigaPartitionsandBoundaries = $null
    $Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries = $null
    $Script:GUICurrentStatus.LastMouseMoveUpdateTime = [DateTime]::MinValue
    $Script:GUICurrentStatus.FileBoxOpen = $false
    $Script:GUICurrentStatus.ForceRecheckAmigaPartitionsandBoundaries = $false
-   $Script:GUICurrentStatus.ProgressBarMarkers = New-Object System.Collections.ArrayList
    $Script:GUICurrentStatus.NewPartitionDefaultScale = $null
    $Script:GUICurrentStatus.NewPartitionMinimumSizeBytes = $null
    $Script:GUICurrentStatus.NewPartitionMaximumSizeBytes = $null
@@ -46,7 +62,7 @@ function Read-SettingsFile {
    $Script:GUICurrentStatus.MousePositionYatTimeofPress = $null
    $Script:GUICurrentStatus.SelectedGPTMBRPartition = $null
    $Script:GUICurrentStatus.ActionToPerform = $null
-   $Script:GUICurrentStatus. SelectedAmigaPartition = $null
+   $Script:GUICurrentStatus.SelectedAmigaPartition = $null
    $Script:GUICurrentStatus.PartitionHoveredOver = $null
 
    
@@ -407,7 +423,7 @@ function Read-SettingsFile {
        }
        $Counter ++
     }
-    
+
     $Script:GUIActions.AvailablePackages.DefaultView.RowFilter = "PackageinScope = true"
     
     $WPF_PackageSelection_Datagrid_Packages.ItemsSource = $Script:GUIActions.AvailablePackages.DefaultView  
@@ -419,26 +435,27 @@ function Read-SettingsFile {
     $WPF_StartPage_Password_Textbox.Text = $Script:GUIActions.Password
     $WPF_StartPage_SSID_Textbox.Text = $Script:GUIActions.SSID
     
-    $MissingFiles = $false
-
+    
     $HashTableforInstallMedia = @{} # Clear Hash
     (Get-InputFileCSV -CSV 'InstallMediaHashes') | ForEach-Object {
         $HashTableforInstallMedia[$_.Hash] = $null
     }
+    
+    $MissingFiles = $false
 
-
-    $FoundInstallMedia | ForEach-Object {
-       if (-not (Test-Path -LiteralPath $_.Path)){
+    foreach ($item in $FoundInstallMedia.where({$_.InstallMedia -ne "CD"})){
+       if (-not (Test-Path -LiteralPath $item.Path)){
+           # Write-host "$($item.Path) is missing"
            $MissingFiles = $true  
            break        
         }
-       $HashtoCheck = (Get-FileHash -Literalpath $_.path -Algorithm MD5).hash
+       $HashtoCheck = (Get-FileHash -Literalpath $item.path -Algorithm MD5).hash
        if (-not ($HashTableforInstallMedia.ContainsKey($HashtoCheck))){
            $MissingFiles = $true  
            break              
         }
     }
-    
+
     if ($MissingFiles -eq $false){        
         $Script:GUIActions.FoundInstallMediatoUse = $FoundInstallMedia 
     }
@@ -450,7 +467,6 @@ function Read-SettingsFile {
             $WPF_DP_MediaSelect_Dropdown.Items.Clear()
             foreach ($Disk in $Script:GUIActions.ListofRemovableMedia){
                 $WPF_DP_MediaSelect_DropDown.AddChild($Disk.FriendlyName)     
-
             }
                 
             if ($Script:GUIActions.OutputPath){
@@ -477,7 +493,6 @@ function Read-SettingsFile {
          }
 
         if ($ImportDisk -eq $true){
-            
                 Set-InitialDiskValues -DiskType $Script:GuiActions.DiskType -SizeBytes $GPTMBR.DiskSizeBytes -LoadSettings
                 $WPF_DP_Disk_GPTMBR.NumberofPartitionsGPTMBR = $GPTMBR.NumberofPartitionsGPTMBR
                 $WPF_DP_Disk_GPTMBR.NextPartitionGPTMBRNumber = $GPTMBR.NextPartitionGPTMBRNumber
@@ -499,7 +514,7 @@ function Read-SettingsFile {
                             Add-GUIPartitiontoGPTMBRDisk -LoadSettings -PartitionType $_.PartitionType -PartitionSubType $_.PartitionSubType -NewPartitionNameFromSettings $_.Name -AddType 'SpecificPosition' -SizeBytes ($($_.PartitionSizeBytes)) -StartingPositionBytes ($($_.StartingPositionBytes)) -VolumeName $_.VolumeName
                         }
                     }
-                    elseif ($_.PartitionType -eq 'MBR' -and $_.PartitionSubType -eq 'ID76' -or $_.PartitionType -eq 'GPT' -and $_.PartitionSubType -eq 'Amiga'){
+                    elseif (($_.PartitionType -eq 'MBR' -and $_.PartitionSubType -eq 'ID76') -or ($_.PartitionType -eq 'GPT' -and $_.PartitionSubType -eq 'Amiga')){
                         if ($_.DefaultGPTMBRPartition -eq 'True'){
                             Add-GUIPartitiontoGPTMBRDisk -LoadSettings -PartitionType $_.PartitionType -PartitionSubType $_.PartitionSubType -NewPartitionNameFromSettings $_.Name -AddType 'SpecificPosition' -DefaultPartition $true -SizeBytes ($($_.PartitionSizeBytes)) -StartingPositionBytes ($($_.StartingPositionBytes)) 
                             Add-AmigaDisktoGPTMBRPartition -ID76PartitionName $_.Name
@@ -523,7 +538,7 @@ function Read-SettingsFile {
                 $RDBPartitions | ForEach-Object {
                     $AmigaDiskName = ($_.Name.Substring(0,($_.Name.IndexOf('_AmigaDisk_')+10)))
                     if ($_.DefaultAmigaWorkbenchPartition -eq 'True'){
-                        Add-GUIPartitiontoAmigaDisk -LoadSettings -NewPartitionNameFromSettings $_.Name -AmigaDiskName $AmigaDiskName -SizeBytes ($($_.PartitionSizeBytes)) -AddType 'AtEnd' -PartitionTypeAmiga 'Workbench' -VolumeName $_.VolumeName -DeviceName $_.DeviceName -Buffers $_.Buffers -DosType $_.DosType -MaxTransfer $_.MaxTransfer -Bootable $_.Bootable -NoMount $_.NoMount -Priority $_.Priority -Mask $_.Mask           
+                        Add-GUIPartitiontoAmigaDisk -LoadSettings -NewPartitionNameFromSettings $_.Name -AmigaDiskName $AmigaDiskName -SizeBytes ($($_.PartitionSizeBytes)) -AddType 'AtEnd' -DefaultPartition -PartitionTypeAmiga 'Workbench' -VolumeName $_.VolumeName -DeviceName $_.DeviceName -Buffers $_.Buffers -DosType $_.DosType -MaxTransfer $_.MaxTransfer -Bootable $_.Bootable -NoMount $_.NoMount -Priority $_.Priority -Mask $_.Mask           
             
                     }
                     elseif ($_.DefaultAmigaWorkPartition -eq 'True'){
@@ -590,8 +605,6 @@ function Read-SettingsFile {
     if (-not $Script:GUIActions.ListofRemovableMedia){
         $Script:GUIActions.ListofRemovableMedia = Get-RemovableMedia
     }
-
-                
 
     $Script:GUICurrentStatus.LoadingSettings = $null
 

@@ -22,10 +22,7 @@ Function Copy-Emu68Imager {
         ".\Script",
         ".\Emu68Imager.cmd",
         ".\readme.md",
-        ".\LICENSE",
-        ".\Programs\7z\7z.dll",
-        ".\Programs\7z\7z.exe",
-        ".\Programs\7z\\7zLicense"
+        ".\LICENSE"
     )
         
     foreach ($File in $FilesToCopy) {

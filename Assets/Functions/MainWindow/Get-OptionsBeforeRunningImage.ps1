@@ -16,7 +16,7 @@ function Get-OptionsBeforeRunningImage {
     }
 
     $DiskSizetoReport = (Get-ConvertedSize -Size $WPF_DP_Disk_GPTMBR.DiskSizeBytes -ScaleFrom 'B' -AutoScale -NumberofDecimalPlaces 2)
-    $NumberofMBRPartitions = ($Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries).Count
+    $NumberofGPTMBRPartitions = ($Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries).Count
     
     if ((-not [string]::IsNullOrWhiteSpace($Script:GUIActions.WifiPassword)) -and (-not [string]::IsNullOrWhiteSpace($Script:GUIActions.SSID))){
         $WifiPassword = "Password has been set"
@@ -62,7 +62,7 @@ function Get-OptionsBeforeRunningImage {
 
     If ($Script:GUIActions.InstallOSFiles -eq $true){
         $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("OS to be Installed",$Script:GUIActions.KickstartVersiontoUseFriendlyName)
-        $MinimumScreenMode = Check-WBScreenMode
+        $MinimumScreenMode = Confirm-WBScreenModeRequirements
         If ($MinimumScreenMode -eq "RTG"){
             $NotesText += "RTG screenmode chosen. Please ensure you have a monitor connected to the HDMI port on your Raspberry Pi`r`r"
         } 
@@ -96,23 +96,21 @@ function Get-OptionsBeforeRunningImage {
         $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Download Mode","Sequential")
     }
     $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Disk or Image",$Script:GUIActions.OutputType)
+    $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Disk Type",$Script:GUIActions.DiskType)
     $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Location to be installed",$Script:GUIActions.OutputPath)
     $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("ScreenMode to Use",$Script:GUIActions.ScreenModetoUseFriendlyName)
     if ($Script:GUIActions.ScreenModetoUseFriendlyName -eq "Custom ScreenMode"){
         $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Custom ScreenMode Parameters:","hdmi_cvt=$CVT_String") 
     }
     $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Disk Size","$($DiskSizetoReport.Size) $($DiskSizetoReport.Scale) `($($WPF_DP_Disk_GPTMBR.DiskSizeBytes) bytes`)")
-    $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Number of MBR Partitions to Write",$NumberofMBRPartitions)
+    $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Number of $($Script:GUIActions.DiskType) Partitions to Write",$NumberofGPTMBRPartitions)
     $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Workbench Screen Mode selected (Raspberry Pi):",$Script:GUIActions.ScreenModetoUse)
     $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Emu68 Version to install:",$Script:GUIActions.Emu68VersionType)
     If ($Script:GUIActions.InstallOSFiles -eq $true){
-        if ($Script:GUIActions.NetworkStack -eq "Miami - Demo") {
-            $Script:GUICurrentStatus.MiamiUserFiles = Check-MiamiUserFiles -MiamiFilesPath ([System.IO.Path]::GetFullPath($Script:Settings.MiamiFilesLocation))      
-        }
-        if ($Script:GUIActions.NetworkStack -eq "Roadshow - Demo") {
-            $Script:GUICurrentStatus.RoadshowUserFiles = Check-RoadshowUserFiles -RoadshowFilesPath ([System.IO.Path]::GetFullPath($Script:Settings.RoadshowFilesLocation))          
-        }        
-        # $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("--- Network and USB ---", "")
+        $Script:GUICurrentStatus.MiamiUserFiles = if ($Script:GUIActions.NetworkStack -eq "Miami - Demo") { Confirm-UserFiles -Miami -FilesPath "\\?\$([System.IO.Path]::GetFullPath($Script:Settings.MiamiFilesLocation))" }
+        $Script:GUICurrentStatus.RoadshowUserFiles = if ($Script:GUIActions.NetworkStack -eq "Roadshow - Demo") { Confirm-UserFiles -Roadshow -FilesPath  "\\?\$([System.IO.Path]::GetFullPath($Script:Settings.RoadshowFilesLocation))" }    
+        $Script:GUICurrentStatus.Picasso96UserFiles = Confirm-UserFiles -Picasso96 -FilesPath  "\\?\$([System.IO.Path]::GetFullPath($Script:Settings.Picasso96FilesLocation))"         
+         # $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("--- Network and USB ---", "")
         $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("MUI Version to install:",$Script:GUIActions.MUIVersion)
         $AHIVersiontoReport = if ($Script:GUIActions.AHIVersion) { $Script:GUIActions.AHIVersion } else { "None" }
         $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("AHI Version to install:",$AHIVersiontoReport)
@@ -136,6 +134,17 @@ function Get-OptionsBeforeRunningImage {
             else {
                 $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Roadshow User Files to be Installed:","False")
             }
+        }
+        if (((Get-InputFileCSV -CSV 'RTGVersions').Packages -split '\s*,\s*') -like '*Full*') {            
+            if ($Script:GUICurrentStatus.Picasso96UserFiles){
+                $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Picasso 96 Full version to be Installed:","True")
+            }
+            else {
+                $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Picasso 96 Full version to be Installed:","False")
+            } 
+        }
+        else {
+            $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Picasso 96 Full version to be Installed:","False")
         }        
         $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("SSID to configure:",$SSID)
         $null = $Script:GUICurrentStatus.RunOptionstoReport.Rows.Add("Wifi Password to set:",$WifiPassword)

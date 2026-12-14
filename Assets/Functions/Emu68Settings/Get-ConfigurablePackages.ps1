@@ -6,7 +6,9 @@ function Get-ConfigurablePackages {
         [switch]$PoseidonPackages,
         [switch]$NetworkStackPackages,
         [switch]$MUIPackages,
-        [switch]$AHIPackages
+        [switch]$AHIPackages,
+        [switch]$DiskTypePackages,
+        [switch]$RTG
       
     )
 
@@ -36,6 +38,14 @@ function Get-ConfigurablePackages {
         }
     }
 
+    If ($RTG){
+        $CSVName = "RTGVersions"   
+        $PicassoVersion = if ([string]::IsNullOrWhiteSpace($Script:GUICurrentStatus.Picasso96UserFiles)){ "Shareware" } else { "Full" }
+        $FilterBlock = {
+            $_.PicassoVersion -eq $PicassoVersion
+        }
+    }
+        
     If ($PoseidonPackages) {
         if (-not $Script:GUIActions.PoseidonVersion) { return }
         $CSVName = "PoseidonVersions"        
@@ -90,6 +100,16 @@ function Get-ConfigurablePackages {
         }
         
     }
+
+    If ($DiskTypePackages) { 
+        if (-not $Script:GUIActions.DiskType) { return }
+        $CSVName = "DiskTypes"
+        $FilterBlock = {
+            $Script:GUIActions.DiskType -eq $_.DiskType
+        }
+    }
+     
+        
 
     $CsvData = Get-InputFileCSV -CSV $CSVName
     $MatchingRows = $CsvData.Where($FilterBlock)

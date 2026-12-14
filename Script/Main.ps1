@@ -23,6 +23,7 @@ Script for Emu68Imager
 Add-Type -AssemblyName PresentationFramework
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Net.Http
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 #Set-Location -Path "C:\Users\Matt\OneDrive\Documents\DiskPartitioner"
 
@@ -47,6 +48,7 @@ if ($CurrentPath -cmatch '[^a-zA-Z0-9\s\.\-_:\\]'){
 }
 
 $ErrorActionPreference = "Stop"
+
 #$DebugPreference = 'SilentlyContinue'
 
 #$DebugPreference = 'Continue'
@@ -88,8 +90,6 @@ Write-TaskCompleteMessage
 $Script:Settings.CurrentTaskName = "Checking for any unrequired files and removing"
 Write-StartTaskMessage
 
-#Confirm-NoExtraAmigaFiles
-
 Write-TaskCompleteMessage
 
 $Script:Settings.CurrentTaskName = "Startup Checks"
@@ -115,7 +115,6 @@ If (-not (Get-InputFiles)){
 $Script:Settings.CurrentSubTaskName = "Getting Startup Files"
 $Script:Settings.CurrentSubTaskNumber = 3
 Write-StartSubTaskMessage
-
 
 if (-not (Get-StartupFiles -InstallTime "Startup")){
     exit

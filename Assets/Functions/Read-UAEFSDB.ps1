@@ -4,7 +4,7 @@ function Read-UAEFSDB {
     )
  
     process {
-        $Path = (join-path $Path "_UAEFSDB.___")
+        $Path = (Join-PathMulti $Path "_UAEFSDB.___" -UseFullPath -ExtendedPrefix)
         # Open a binary file stream for reading
         $fileStream = [System.IO.File]::OpenRead($Path)
         $buffer = New-Object byte[] 600

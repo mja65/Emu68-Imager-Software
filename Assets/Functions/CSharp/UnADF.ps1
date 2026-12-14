@@ -47,9 +47,10 @@ namespace AmigaAdf
     public class AdfEntry
     {
         public string Name { get; set; }
-        public string SanitizedName { get; set; }
+        public string SanitisedName { get; set; }
         public string AmigaPath { get; set; }
         public string RelativeWindowsPath { get; set; }
+        public string RelativeWindowsPathUnSanitised { get; set; }
         public bool IsDirectory { get; set; }
         public bool IsLink { get; set; }
         public long Size { get; set; }
@@ -66,9 +67,10 @@ namespace AmigaAdf
             DataBlocks = new List<int>();
             Children = new List<AdfEntry>();
             Name = string.Empty;
-            SanitizedName = string.Empty;
+            SanitisedName = string.Empty;
             AmigaPath = string.Empty;
             RelativeWindowsPath = string.Empty;
+            RelativeWindowsPathUnSanitised = string.Empty;
             Comment = string.Empty;
             ProtectionString = "----rwed";
         }
@@ -80,7 +82,7 @@ namespace AmigaAdf
     public class AdfDiskInfo
     {
         public string DiskName { get; set; }
-        public string SanitizedDiskName { get; set; }
+        public string SanitisedDiskName { get; set; }
         public AmigaDosType DosType { get; set; }
         public string DosTypeString { get; set; }
         public bool IsFFS { get; set; }
@@ -100,7 +102,7 @@ namespace AmigaAdf
         {
             BlockSize = 512;
             DiskName = "Workbench";
-            SanitizedDiskName = "Workbench";
+            SanitisedDiskName = "Workbench";
             DosTypeString = "DOS/0 (OFS)";
         }
     }
@@ -119,6 +121,7 @@ namespace AmigaAdf
         public string DestinationDir { get; set; }
         public string Filter { get; set; }
         public bool PipeToConsole { get; set; }
+        public bool FlattenHierarchy { get; set; }
 
         public UnAdfOptions()
         {
@@ -131,6 +134,7 @@ namespace AmigaAdf
             DestinationDir = ".";
             Filter = string.Empty;
             PipeToConsole = false;
+            FlattenHierarchy = false;
         }
     }
 
@@ -147,11 +151,13 @@ namespace AmigaAdf
         private Encoding amigaEncoding;
         private char replaceChar;
 
+        public UnAdfOptions Options { get; set; }
         public AdfDiskInfo DiskInfo { get; private set; }
         public AdfEntry RootDirectory { get; private set; }
 
         public UnAdfEngine()
         {
+            Options = new UnAdfOptions();
             blockSize = 512;
             replaceChar = '_';
             try
@@ -279,7 +285,7 @@ namespace AmigaAdf
             {
                 DiskInfo.DiskName = "Workbench";
             }
-            DiskInfo.SanitizedDiskName = SanitizeFilename(DiskInfo.DiskName, replaceChar);
+            DiskInfo.SanitisedDiskName = SanitiseFilename(DiskInfo.DiskName, replaceChar);
 
             // Read Alteration Date (bytes 420..431: c_days, c_mins, c_ticks)
             int cDays = ReadBigEndianInt32(rootData, 420);
@@ -296,9 +302,10 @@ namespace AmigaAdf
             // 3. Parse Directory Tree starting from Root Block
             RootDirectory = new AdfEntry();
             RootDirectory.Name = DiskInfo.DiskName;
-            RootDirectory.SanitizedName = DiskInfo.SanitizedDiskName;
+            RootDirectory.SanitisedName = DiskInfo.SanitisedDiskName;
             RootDirectory.AmigaPath = DiskInfo.DiskName + ":";
             RootDirectory.RelativeWindowsPath = "";
+            RootDirectory.RelativeWindowsPathUnSanitised = "";
             RootDirectory.IsDirectory = true;
             RootDirectory.HeaderBlock = rootBlock;
             RootDirectory.Timestamp = DiskInfo.AlterationDate;
@@ -386,25 +393,28 @@ namespace AmigaAdf
                 entry.Name = "unnamed_" + blockNum.ToString();
             }
 
-            // Sanitize name for Windows 10/11 using replacement character
-            entry.SanitizedName = SanitizeFilename(entry.Name, replaceChar);
+            // Sanitise name for Windows 10/11 using replacement character
+            entry.SanitisedName = SanitiseFilename(entry.Name, replaceChar);
 
-            // Construct paths - both Amiga path and sanitized Windows path
+            // Construct paths - both Amiga path and sanitised Windows path
             if (string.IsNullOrEmpty(parent.AmigaPath) || parent.AmigaPath.EndsWith(":"))
             {
                 entry.AmigaPath = parent.AmigaPath + entry.Name;
-                entry.RelativeWindowsPath = entry.SanitizedName;
+                entry.RelativeWindowsPath = entry.SanitisedName;
+                entry.RelativeWindowsPathUnSanitised = entry.Name; 
             }
             else
             {
                 entry.AmigaPath = parent.AmigaPath + "/" + entry.Name;
                 if (string.IsNullOrEmpty(parent.RelativeWindowsPath))
                 {
-                    entry.RelativeWindowsPath = entry.SanitizedName;
+                    entry.RelativeWindowsPath = entry.SanitisedName;
+                    entry.RelativeWindowsPathUnSanitised = entry.Name; 
                 }
                 else
                 {
-                    entry.RelativeWindowsPath = Path.Combine(parent.RelativeWindowsPath, entry.SanitizedName);
+                    entry.RelativeWindowsPath = Path.Combine(parent.RelativeWindowsPath, entry.SanitisedName);
+                    entry.RelativeWindowsPathUnSanitised = Path.Combine(parent.RelativeWindowsPathUnSanitised, entry.Name);
                 }
             }
 
@@ -650,33 +660,139 @@ namespace AmigaAdf
         }
 
         /// <summary>
-        /// Extracts a specific single entry to the target directory.
-        /// Returns the full path of the extracted file, or null if directory or error.
+        /// Extracts all entries to the specified destination directory.
+        /// </summary>
+        public int ExtractAll(string destinationDir)
+        {
+            UnAdfOptions opt = new UnAdfOptions();
+            opt.Extract = true;
+            opt.DestinationDir = destinationDir;
+            return ExtractAll(opt, null);
+        }
+
+        /// <summary>
+        /// Extracts all entries using the engine's current Options.
+        /// </summary>
+        public int ExtractAll()
+        {
+            return ExtractAll(this.Options, null);
+        }
+
+        /// <summary>
+        /// Extracts a specific single entry.
+        /// baseDest can be:
+        /// 1. A full destination file path including filename (e.g. @"C:Extractedmy_file.txt" or "custom.bin")
+        /// 2. An existing directory, or a directory path ending with '' or '/' (e.g. @"C:Extracted" or @"C:Extracted")
+        /// Returns the full path of the extracted file, or directory path if entry is a directory.
         /// </summary>
         public string ExtractEntry(AdfEntry item, string baseDest)
         {
+            return ExtractEntry(item, baseDest, null);
+        }
+
+        /// <summary>
+        /// Extracts a specific single entry with explicit file path flag.
+        /// </summary>
+        public string ExtractEntry(AdfEntry item, string baseDest, bool isExplicitFilePath)
+        {
+            return ExtractEntry(item, baseDest, (bool?)isExplicitFilePath);
+        }
+
+        /// <summary>
+        /// Extracts a specific single entry with explicit control over whether baseDest is a file path or directory.
+        /// When isExplicitFilePath is true, baseDest is treated directly as the full destination file path including filename.
+        /// When isExplicitFilePath is false, baseDest is treated as a target directory.
+        /// When isExplicitFilePath is null, automatically determines based on path syntax and filesystem state.
+        /// </summary>
+        public string ExtractEntry(AdfEntry item, string baseDest, bool? isExplicitFilePath)
+        {
             if (item == null) return null;
             if (string.IsNullOrEmpty(baseDest)) baseDest = ".";
-            if (!Directory.Exists(baseDest)) Directory.CreateDirectory(baseDest);
 
-            string targetPath = Path.Combine(baseDest, item.RelativeWindowsPath);
             if (item.IsDirectory)
             {
-                if (!Directory.Exists(targetPath)) Directory.CreateDirectory(targetPath);
-                return targetPath;
+                string targetDir;
+                if (Directory.Exists(baseDest) || baseDest.EndsWith("/") || baseDest.EndsWith("\\"))
+                {
+                    targetDir = Path.Combine(baseDest, item.RelativeWindowsPath);
+                }
+                else
+                {
+                    targetDir = baseDest;
+                }
+                if (!Directory.Exists(targetDir))
+                {
+                    Directory.CreateDirectory(targetDir);
+                }
+                return targetDir;
+            }
+
+            // Entry is a file
+            string targetFilePath;
+            if (isExplicitFilePath.HasValue)
+            {
+                if (isExplicitFilePath.Value)
+                {
+                    targetFilePath = baseDest;
+                }
+                else
+                {
+                    targetFilePath = Path.Combine(baseDest, (Options != null && Options.FlattenHierarchy) ? item.SanitisedName : item.RelativeWindowsPath);
+                }
             }
             else
             {
-                string dir = Path.GetDirectoryName(targetPath);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                // Auto-detect whether baseDest is a directory or full file path:
+                if (Directory.Exists(baseDest) || baseDest.EndsWith("/") || baseDest.EndsWith("\\"))
                 {
-                    Directory.CreateDirectory(dir);
+                    // Existing directory on disk or ends with separator -> directory destination
+                    targetFilePath = Path.Combine(baseDest, (Options != null && Options.FlattenHierarchy) ? item.SanitisedName : item.RelativeWindowsPath);
                 }
-                byte[] content = ReadFileContent(item);
-                File.WriteAllBytes(targetPath, content);
-                try { File.SetLastWriteTime(targetPath, item.Timestamp); } catch { }
-                return targetPath;
+                else if (File.Exists(baseDest))
+                {
+                    // Existing file on disk -> full destination file path (overwrite)
+                    targetFilePath = baseDest;
+                }
+                else
+                {
+                    // Path does not exist on disk and does not end with a separator.
+                    // Treat baseDest directly as the full target destination file path including filename.
+                    targetFilePath = baseDest;
+                }
             }
+
+            string parentDir = Path.GetDirectoryName(targetFilePath);
+            if (!string.IsNullOrEmpty(parentDir) && !Directory.Exists(parentDir))
+            {
+                Directory.CreateDirectory(parentDir);
+            }
+
+            byte[] content = ReadFileContent(item);
+            File.WriteAllBytes(targetFilePath, content);
+            try { File.SetLastWriteTime(targetFilePath, item.Timestamp); } catch { }
+            return targetFilePath;
+        }
+
+        /// <summary>
+        /// Extracts an entry found by Amiga path or filename to a destination file path or directory.
+        /// </summary>
+        public string ExtractFile(string pathOrName, string baseDest)
+        {
+            if (string.IsNullOrEmpty(pathOrName)) return null;
+            List<AdfEntry> all = GetAllEntries(false);
+            for (int i = 0; i < all.Count; i++)
+            {
+                AdfEntry item = all[i];
+                if (string.Equals(item.Name, pathOrName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(item.AmigaPath, pathOrName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(item.RelativeWindowsPath, pathOrName, StringComparison.OrdinalIgnoreCase) ||
+                    item.AmigaPath.EndsWith("/" + pathOrName, StringComparison.OrdinalIgnoreCase) ||
+                    item.RelativeWindowsPath.EndsWith("\\" + pathOrName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ExtractEntry(item, baseDest);
+                }
+            }
+            return null;
         }
 
         /// <summary>
@@ -781,12 +897,12 @@ namespace AmigaAdf
         }
 
         /// <summary>
-        /// Sanitizes an Amiga filename into a valid Windows 10/11 NTFS/FAT filename,
+        /// Sanitises an Amiga filename into a valid Windows 10/11 NTFS/FAT filename,
         /// replacing illegal characters and Amiga special / extended characters (codes >= 127
         /// such as ñ, é, ä, ö, ü, etc.) with the -w replacement character, handling
         /// trailing periods/spaces and Windows reserved device names (CON, PRN, AUX, etc.).
         /// </summary>
-        public static string SanitizeFilename(string amigaName, char replaceChar)
+        public static string SanitiseFilename(string amigaName, char replaceChar)
         {
             if (string.IsNullOrEmpty(amigaName))
                 return "unnamed";
@@ -835,14 +951,7 @@ namespace AmigaAdf
                 upper == "LPT1" || upper == "LPT2" || upper == "LPT3" || upper == "LPT4" ||
                 upper == "LPT5" || upper == "LPT6" || upper == "LPT7" || upper == "LPT8" || upper == "LPT9")
             {
-                if (dotIdx > 0)
-                {
-                    result = nameWithoutExt + replaceChar + result.Substring(dotIdx);
-                }
-                else
-                {
-                    result = result + replaceChar;
-                }
+                result = replaceChar + result;
             }
 
             return result;

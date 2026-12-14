@@ -3,115 +3,94 @@ function Get-StartupFiles {
         $InstallTime
     )
     
-    if (-not (Test-path $Script:ExternalProgramSettings.SevenZipFilePath)){
-        Write-ErrorMessage -Message "7z is missing! Either redownload and/or re-extract Emu68 Imager"
-        return $false
-    }
-
+    # $InstallTime = "ProcessImage"
+    # $InstallTime = "Startup"
+ 
     $AminetMirrors = (Get-InputFileCSV -CSV 'AminetMirrors')
 
-    $DownloadLocation = join-path $Script:Settings.TempFolder "StartupFiles"
+    $DownloadLocationFolder = Join-PathMulti $Script:Settings.TempFolder "StartupFiles" -UseFullPath -ExtendedPrefix
    
-    if (Test-Path -Path $DownloadLocation -pathType Container){
-        Remove-Item -Path $DownloadLocation -Force -Recurse -ErrorAction SilentlyContinue
+    if (Test-Path -Path $DownloadLocationFolder -pathType Container){
+        Remove-Item -Path $DownloadLocationFolder -Force -Recurse -ErrorAction SilentlyContinue
     }
 
-    $null = New-Item -Path $DownloadLocation -ItemType Directory
+    $null = New-Item -Path $DownloadLocationFolder -ItemType Directory
 
-    $PackageName = $null
-    $PackagesNeedUpdating = $false
-    $LogPathStandardOutput = join-path $Script:Settings.TempFolder "LogStd.txt"
-   
-    $StartupFiles = (Get-InputFileCSV -CSV 'StartupFiles').where({ $_.InstallTime -eq $InstallTime })
-
-    foreach ($Line in $StartupFiles){
+    $LogPathStandardOutput = Join-PathMulti $Script:Settings.TempFolder "LogStd.txt" -UseFullPath -ExtendedPrefix
     
-        If ($PackageName -ne $Line.PackageName){
-            $PackageUptoDate = $true
-            $PackageUpdated = $false
-            Write-InformationMessage -Message "Starting check of Package: $($Line.PackageName)" -NewLineBefore
-        }
-        $PackageName = $Line.PackageName
-        if ($PackageUpdated -eq $true){continue}
-        write-informationMessage -Message "Checking file: $($Line.FilestoCheck)"
-        $PathtoExtract = join-pathmulti "." $Line.LocationtoInstall
-        $PathtoFiletoCheck = join-pathmulti $PathtoExtract $Line.FilestoCheck
-        if (-not (Test-Path $PathtoFiletoCheck)){
-            $PackageUptoDate = $false
-            $PackagesNeedUpdating = $true
-            Write-InformationMessage -Message "$($Line.PackageName) does not exist! Package will be installed." -NewLineBefore
-        }
-        If ($PackageUptoDate -eq $true){
-            $HashtoCheck = (Get-FileHash -Path $PathtoFiletoCheck -Algorithm MD5).hash
-            if ($HashtoCheck -ne $Line.FileHash){
-                $PackageUptoDate = $false
-                $PackagesNeedUpdating = $true
-                Write-InformationMessage -message "$($Line.PackageName) is out of date! Package will be reinstalled." -NewLineBefore
-            }
-        }
-        If ($PackageUptoDate -eq $false){
-            write-informationMessage -Message "Downloading required files"
-            if (-not (Test-Path $DownloadLocation)){
-                $null = New-Item -Path $DownloadLocation -ItemType Directory
-            }  
-            $DownloadLocation = join-pathMulti $Script:Settings.TempFolder "StartupFiles" $Line.FileDownloadName
-            if ($Line.Source -eq 'Web - Aminet'){
-                #Write-host "URL: $($Line.SourceLocation) LocationforDL: $DownloadLocation"
-                if (-not (Get-AmigaFileWeb -AminetMirrors $AminetMirrors -URL $Line.SourceLocation -LocationforDL $DownloadLocation -turranclient $Script:GUICurrentStatus.HttpClientTurran -httpclient $Script:GUICurrentStatus.HttpClientPowerShell)){
-                    Write-ErrorMessage -Message "Error downloading $($Line.PackageName)! Cannot continue!"
-                    return $false
-                }
-            }
-            elseif ($Line.Source -eq 'Web'){
-                #Write-host "URL: $($Line.SourceLocation) LocationforDL: $DownloadLocation"
-                if (-not (Get-AmigaFileWeb -URL $Line.SourceLocation -LocationforDL $DownloadLocation -BackupURL $Line.SourceLocationBackup -turranclient $Script:GUICurrentStatus.HttpClientTurran -httpclient $Script:GUICurrentStatus.HttpClientPowerShell)){
-                    Write-ErrorMessage -Message "Error downloading $($Line.PackageName)! Cannot continue!"
-                    return $false
-                }
-            }            
-            elseif ($Line.Source -eq 'Github'){
-                $DownloadURL = Get-GithubRelease -GithubRepository $Line.SourceLocation -GithubReleaseType $Line.GithubReleaseType -Tag_Name $Line.GithubRelease -Name $Line.GithubName -GithubNameExclude $Line.GithubNameExclude -GithubSortTagPrefix $Line.GithubSortTagPrefix -GithubSortSemanticVersion $Line.GithubSortSemanticVersion -MinimumPublishedDate $Line.GithubMinimumPublishedDate
-                if (-not($DownloadURL)){
-                    Write-ErrorMessage -Message "Error finding Github release for $($Line.PackageName)! Cannot continue!"
-                    return $false
-                }           
-                if (-not(Get-AmigaFileWeb -URL $DownloadURL -LocationforDL $DownloadLocation -NumberofAttempts 3 -RunParallel $false -turranclient $Script:GUICurrentStatus.HttpClientTurran -httpclient $Script:GUICurrentStatus.HttpClientPowerShell)){
-                    Write-ErrorMessage -Message "Error downloading $($Line.PackageName)! Cannot continue!"
-                    return $false
-                }
-            }
-            if ((Get-FileHash -Path $DownloadLocation  -Algorithm MD5).hash -ne $Line.Hash){
-                Write-ErrorMessage -Message "File hashes do not match. Cannot continue!"
-                $null = Remove-Item -Path $DownloadLocation 
-                return $false 
+    $StartupFiles = (Get-InputFileCSV -CSV 'StartupFiles').where({ $_.InstallTime -eq $InstallTime }) | Group-Object -Property PackageName
+    
+    foreach ($Group in $StartupFiles){
+        $PackageName = $Group.Name 
+        Write-InformationMessage -Message "Starting check of Package: $PackageName" -NewLineBefore
+        $PackageNeedUpdating = $false
+        Foreach ($Line in $Group.Group){
+            write-informationMessage -Message "Checking file: $($Line.FilestoCheck)"
+            $PathtoExtract = join-pathmulti "." $Line.LocationtoInstall -UseFullPath
+            $PathtoFiletoCheck = join-pathmulti $PathtoExtract $Line.FilestoCheck
+            if (-not (Test-Path $PathtoFiletoCheck)){
+                $PackageNeedUpdating = $true
+                Write-InformationMessage -Message "$PackageName does not exist! Package will be installed."
+                break                
             }
             else {
-                Write-InformationMessage -Message "Extracting $($Line.PackageName)"
-                $OutputMessage = & $Script:ExternalProgramSettings.SevenZipFilePath "x" "-o$PathtoExtract" "$DownloadLocation" "-y" 2>&1                       
-                if ($LASTEXITCODE -ne 0) {
-                    Write-ErrorMessage -Message "Error extracting $DownloadLocation! Exiting" 
-                    $OutputMessage | Out-File -FilePath (join-path $Script:Settings.LogFolder "SevenZipError.txt") -Encoding UTF8 
-                    return $false
+                $HashtoCheck = (Get-FileHash -Path $PathtoFiletoCheck -Algorithm MD5).hash
+                if ($HashtoCheck -ne $Line.FileHash){
+                    $PackageNeedUpdating = $true
+                    Write-InformationMessage -message "$PackageName is out of date! Package will be reinstalled."
+                    break
                 }
-                $PackageUpdated = $true
-            }            
+            }
+
         }
-    }
-      
-    if ($PackagesNeedUpdating -eq $false){
-        write-informationMessage -Message "All packages installed. Nothing to do." -NewLineBefore
-        return $true
-    } 
-    else {
-        if (Test-Path ".\Programs\UnAdf\include"){
-            remove-item ".\Programs\UnAdf\include" -recurse -force -ErrorAction SilentlyContinue
+        if ($PackageNeedUpdating -eq $false){
+            write-informationMessage -Message "$PackageName is up-to-date." 
+            continue           
         }
-        if (Test-Path ".\Programs\UnAdf\doc"){
-            remove-item ".\Programs\UnAdf\doc" -recurse -force -ErrorAction SilentlyContinue
-            write-informationMessage -Message "All required packages updated." -NewLineBefore
-            return $true             
-        } 
+        
+        write-informationMessage -Message "Downloading required files"
+        
+        $DownloadLocationFile = join-pathMulti $Script:Settings.TempFolder "StartupFiles" $Line.FileDownloadName -UseFullPath
+               
+        if ($Line.Source -eq 'Web - Aminet'){
+            #Write-host "URL: $($Line.SourceLocation) LocationforDL: $DownloadLocation"
+            if (-not (Get-AmigaFileWeb -AminetMirrors $AminetMirrors -URL $Line.SourceLocation -LocationforDL $DownloadLocationFile -turranclient $Script:GUICurrentStatus.HttpClientTurran -httpclient $Script:GUICurrentStatus.HttpClientPowerShell -HashtoCheck $line.hash)){
+                Write-ErrorMessage -Message "Error downloading $($Line.PackageName)! Cannot continue!"
+                return $false
+            }
+        }
+        elseif ($Line.Source -eq 'Web'){
+            #Write-host "URL: $($Line.SourceLocation) LocationforDL: $DownloadLocation"
+            if (-not (Get-AmigaFileWeb -URL $Line.SourceLocation -LocationforDL $DownloadLocationFile -BackupURL $Line.SourceLocationBackup -turranclient $Script:GUICurrentStatus.HttpClientTurran -httpclient $Script:GUICurrentStatus.HttpClientPowerShell -HashtoCheck $line.hash)){
+                Write-ErrorMessage -Message "Error downloading $($Line.PackageName)! Cannot continue!"
+                return $false
+            }
+        }            
+        else {
+            Write-ErrorMessage -Message "Unexpected Sourcetype `"$($Line.Source)`"!"
+            exit
+
+        }
+        
+        Write-InformationMessage -Message "Extracting $PackageName"
+
+        $Extension = [System.IO.Path]::GetExtension($Line.FileDownloadName)
+
+        if (Test-Path $PathtoExtract -PathType Container){
+            $null = Remove-Item $PathtoExtract -Recurse -Force 
+        }
+        [System.IO.Directory]::CreateDirectory($PathtoExtract) | Out-Null
+        if ($Extension -eq '.zip'){
+            [System.IO.Compression.ZipFile]::ExtractToDirectory($DownloadLocationFile, $PathtoExtract)
+        }
+        elseif ($Extension -eq '.lha'){
+            $archive = Get-LhaObject -Path $DownloadLocationFile 
+            $archive.ExtractAll($PathtoExtract)
+        }
+            
     }
 
-    return $true
+    write-informationMessage -Message "All required packages checked and updated where required." -NewLineBefore
+    return $true              
+    
 }

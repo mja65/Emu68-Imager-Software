@@ -1,10 +1,10 @@
-     <Grid x:Name="Window_StartPage" Background="Transparent" Margin="120,40,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MaxWidth="1000" Height="650"
-   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-   xmlns:local="clr-namespace:WpfApp14"
-   mc:Ignorable="d">
+     <Grid x:Name="Window_StartPage" Background="Transparent" Margin="120,40,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MaxWidth="1000" Height="560"
+xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+xmlns:local="clr-namespace:WpfApp14"
+mc:Ignorable="d">
 
          <Grid.ColumnDefinitions>
              <ColumnDefinition Width="*" />
@@ -77,11 +77,16 @@
                  <TextBlock x:Name="IconSet_Label" Text="Select Icon Set" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,2"/>
                  <ComboBox x:Name="IconSet_DropDown" ToolTip="Select the icon set you wish to use" Height="22" Margin="0,0,0,2"/>
                  <TextBlock x:Name="IconSetDescription_Label" Visibility="Hidden" Text="Description of the selected icon set" TextWrapping="Wrap" FontSize="10" Foreground="#FF666666" Margin="0,0,0,6"/>
-
-                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0">
-                     <TextBlock x:Name="MUIVersion_Label" Text="MUI Version:" VerticalAlignment="Center" Margin="0,0,10,0" FontWeight="SemiBold" FontSize="12"/>
-                     <RadioButton x:Name="MUIVersion_38" Content="3.8" VerticalAlignment="Center" Margin="0,0,15,0" FontSize="12" ToolTip="Use Magic User Interface (MUI) version 3.8"/>
-                     <RadioButton x:Name="MUIVersion_50" Content="5.0" VerticalAlignment="Center" FontSize="12" ToolTip="Use Magic User Interface (MUI) version 5.0"/>
+                 <StackPanel x:Name="AHI_StackPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0" Visibility="Visible">
+                     <TextBlock x:Name="AHIVersion_Label" Text="AHI Version:" VerticalAlignment="Center" Height="20" Margin="0,0,10,0" FontWeight="SemiBold" FontSize="12" Width="70"/>
+                     <RadioButton x:Name="AHIVersion_RadioButtonNone" Content="None" Margin="0,0,0,0" Height="20" VerticalAlignment="Center" Width="55" FontSize="12" ToolTip="Do not install AHI" />
+                     <RadioButton x:Name="AHIVersion_RadioButton4" Content="4.x" Margin="0,0,0,0" Height="20" VerticalAlignment="Center" Width="55" FontSize="12" ToolTip="Use AHI version 4.18"/>
+                     <RadioButton x:Name="AHIVersion_RadioButton6" Content="6.x" Margin="0,0,0,0" Height="20" VerticalAlignment="Center" Width="55" FontSize="12" ToolTip="Use AHI version 6.0"/>
+                 </StackPanel>
+                 <StackPanel x:Name="MUI_StackPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0" Visibility="Visible">
+                     <TextBlock x:Name="MUIVersion_Label" Text="MUI Version:" VerticalAlignment="Center" Height="20" Margin="0,0,10,0" FontWeight="SemiBold" FontSize="12" Width="70"/>
+                     <RadioButton x:Name="MUIVersion_38" Content="3.8" VerticalAlignment="Center" Margin="0,0,0,0" Height="20" Width="55" FontSize="12" ToolTip="Use Magic User Interface (MUI) version 3.8"/>
+                     <RadioButton x:Name="MUIVersion_50" Content="5.0" VerticalAlignment="Center" Height="20" Width="55" FontSize="12" ToolTip="Use Magic User Interface (MUI) version 5.0"/>
                  </StackPanel>
              </StackPanel>
          </GroupBox>

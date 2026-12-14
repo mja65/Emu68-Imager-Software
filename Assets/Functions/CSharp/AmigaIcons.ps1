@@ -180,6 +180,32 @@ namespace AmigaIconKit {
             return icon;
         }
 
+        public static AmigaIconData ReadIcon(byte[] bytes) {
+            return ReadIconFromBytes(bytes);
+        }
+
+        public static AmigaIconData ReadIcon(Stream stream) {
+            if (stream == null) throw new ArgumentNullException("stream");
+            using (MemoryStream ms = new MemoryStream()) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = stream.Read(buffer, 0, buffer.Length)) > 0) {
+                    ms.Write(buffer, 0, read);
+                }
+                return ReadIconFromBytes(ms.ToArray());
+            }
+        }
+
+        public static AmigaIconData ReadIcon(object source) {
+            if (source == null) throw new ArgumentNullException("source");
+            if (source is byte[]) return ReadIcon((byte[])source);
+            if (source is string) return ReadIcon((string)source);
+            if (source is Stream) return ReadIcon((Stream)source);
+            if (source is FileInfo) return ReadIcon(((FileInfo)source).FullName);
+            if (source is AmigaIconData) return (AmigaIconData)source;
+            throw new ArgumentException("Unsupported source object type for Amiga icon: " + source.GetType().FullName);
+        }
+
         public static AmigaIconData ReadIconFromBytes(byte[] bytes) {
             if (bytes == null || bytes.Length < 8) {
                 throw new InvalidDataException("File is too small to be an Amiga icon.");
@@ -791,6 +817,10 @@ namespace AmigaIconKit {
         public static void SaveIcon(AmigaIconData icon, string outputPath) {
             byte[] bytes = SerializeIcon(icon);
             File.WriteAllBytes(outputPath, bytes);
+        }
+
+        public static byte[] ToBytes(AmigaIconData icon) {
+            return SerializeIcon(icon);
         }
     }
 }

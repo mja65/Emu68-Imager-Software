@@ -12,7 +12,7 @@ function Set-InitialDiskValues {
     $Script:GUIActions.DiskSizeSelected = $true
     #$WPF_DP_Amiga_GroupBox.Visibility = 'Visible'
     $WPF_DP_GPTMBR_GroupBox.Visibility = 'Visible'
-    Write-Host "SizeBytes is: $SizeBytes"
+    #Write-Host "SizeBytes is: $SizeBytes"
     Add-InitialGPTMBRDisk -DiskSizeBytes $SizeBytes -DiskType $Script:GUIActions.DiskType
 
                                                            

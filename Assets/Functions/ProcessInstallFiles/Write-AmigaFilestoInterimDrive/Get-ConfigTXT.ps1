@@ -1,15 +1,14 @@
 function Get-ConfigTXT {
     param (
-        $PathtoConfigTXT,
+        $ConfigTxt,
         $KickstartRomPath,
-        [Switch]$NoBuptest
+        [Switch]$NoBuptest,
+        $CustomKickstartRomPath
     )
     
     # $PathtoConfigTXT = "C:\Users\Matt\OneDrive\Documents\DiskPartitioner\Assets\AmigaFiles\EMU68Boot\config11.txt"
     # $PathtoConfigTXT = "C:\Users\Matt\OneDrive\Documents\DiskPartitioner\Assets\AmigaFiles\EMU68Boot\configlegacy.txt"
 
-    $ConfigTxt = Get-Content -Path $PathtoConfigTXT
-    
     $RevisedConfigTxt = @(
     
 @"
@@ -101,7 +100,14 @@ function Get-ConfigTXT {
                 break
             }
             "[ROMPATH]" {
-                "initramfs /$KickstartRomPath"
+                if ($CustomKickstartRomPath){
+                    "# initramfs /$CustomKickstartRomPath"                    
+                    "# If you wish to revert to the standard Kickstart, comment out the line above and use the one below instead"
+                    "# initramfs /$KickstartRomPath"
+                }
+                else {
+                    "initramfs /$KickstartRomPath"
+                }
                 break
             }
             "[VIDEOMODES]" {

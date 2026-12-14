@@ -19,11 +19,10 @@ function Get-CustomAmigaKickstartScript {
    
     $CapitolinePath = [System.IO.Path]::GetFullPath($Script:ExternalProgramSettings.CapCLIPath)
 
-    $Header = "var SOURCEROM `"$InputRomPath`""
-
     $Counter = 0
     
     $Script = @(
+        "var SOURCEROM `"$InputRomPath`""
         Foreach ($Bank in $KickstartBanks){
             $ComponentsforBank = $KickstartComponents.Where({ $Bank.Address -eq $_.Chunk })
             "rom $Counter"
@@ -48,14 +47,14 @@ function Get-CustomAmigaKickstartScript {
                 }
                 elseif ($ComponentinBank.ComponentType -eq "File"){
                     $ExtractedFileFolder = [System.IO.Path]::GetFileNameWithoutExtension($ComponentinBank.SourceLocation) 
-                    $BaseFolder = Join-PathMulti $Script:Settings.WebPackagesDownloadLocation $ExtractedFileFolder -UseFullPath
+                    $BaseFolder = Join-PathMulti $Script:Settings.WebPackagesDownloadLocation $ExtractedFileFolder -UseFullPath -ExtendedPrefix
                     $SourcePathToUse = if ([string]::IsNullOrWhiteSpace($ComponentinBank.SourcePathMangled)) { $ComponentinBank.SourcePath } else { $ComponentinBank.SourcePathMangled }
                     if ($SourcePathToUse.Contains('*')) {
-                        $PathtoResolve = join-path $BaseFolder $SourcePathToUse
+                        $PathtoResolve = Join-PathMulti $BaseFolder $SourcePathToUse
                         $FullSourcePath  = (Get-ChildItem -Path $PathtoResolve -ErrorAction Stop | Select-Object -First 1).FullName
                     }
                     else {
-                        $FullSourcePath = join-path $BaseFolder $SourcePathToUse
+                        $FullSourcePath = Join-PathMulti $BaseFolder $SourcePathToUse
                     }
                     "add `"$FullSourcePath`""
                 }
@@ -68,7 +67,7 @@ function Get-CustomAmigaKickstartScript {
             $Counter ++
         }
         "romprofile single 0 1 2"
-        "saveprofile rom `"$($Script:GUIActions.CustomKickstartROMPath)`""
+        "saveprofile rom `"$($Script:GUICurrentStatus.CustomKickstartROMPath)`""
         "exit"
     )
 

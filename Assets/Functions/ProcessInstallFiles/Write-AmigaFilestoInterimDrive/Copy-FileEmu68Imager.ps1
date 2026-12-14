@@ -5,6 +5,13 @@ Function Copy-FileEmu68Imager {
         $OriginalLinetoProcess
     )
 
+    if ($Script:GUICurrentStatus.FilesInstalledOnImage.Contains($DestinationPath)){
+        Write-WarningMessage -Message "$DestinationPath already exists! File will be overwritten."
+    }
+    else {
+        $null = $Script:GUICurrentStatus.FilesInstalledOnImage.Add($DestinationPath)            
+    }
+        
     try {
             [System.IO.File]::Copy($SourcePath, $DestinationPath, $true)
         }

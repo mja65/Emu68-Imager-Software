@@ -24,6 +24,7 @@ function Get-AllGUIPartitionBoundaries {
      
             $AllPartitionBoundaries_MBR.add([PSCustomObject]@{
                 PartitionName = $_.Name
+                VolumeName = $_.Value.VolumeName
                 Partition = $_.Value
                 PartitionType = $PartitionType
                 PartitionSubType = $_.Value.PartitionSubType
@@ -109,6 +110,7 @@ function Get-AllGUIPartitionBoundaries {
             $AmigaDiskName = ($_.Name.Substring(0,($_.Name.IndexOf('_AmigaDisk_')+10)))
             $AllPartitionBoundaries_Amiga_Preliminary.add([PSCustomObject]@{
                 PartitionName = $_.Name
+                VolumeName = $_.Value.VolumeName
                 Partition = $_.Value
                 PartitionType = $PartitionType
                 ImportedFilesPath = $_.Value.ImportedFilesPath 

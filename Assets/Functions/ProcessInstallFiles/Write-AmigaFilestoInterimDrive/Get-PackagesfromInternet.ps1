@@ -1,149 +1,68 @@
 function Get-PackagesfromInternet {
     param (
         
-        $ListofPackagestoDownload
-
     )
-  
-    # $ListofPackagestoDownload = $CombinedOSandPackages
     
-    $LogTempFolder = [System.IO.Path]::GetFullPath((join-path $Script:Settings.TempFolder "Logs"))
-     if (-not(Test-Path $LogTempFolder -PathType Container)){
-        $null = New-Item $LogTempFolder -ItemType Directory
-    }
+    $PackagestoDownload = $Script:GUICurrentStatus.ListofPackagestoDownload
+    
+    $WebSourceTypes = @("Web","Web - WHDLoadWrapper")
+    $GithubSourceTypes = @("Web - Github","Web - Github Emu68 Documentation")
+    $AminetSourceTypes = @("Web - AminetSearch", "Web - Aminet")       
 
-    $ListofPackagestoDownload = $ListofPackagestoDownload.where{($_.SourceType -notin @("UserFiles Local - Files", "Local - Files", "Local - Files - Config.txt", "Local - Files - Cmdline.txt"))} 
+    $AminetMirrors = Get-InputFileCSV -CSV 'AminetMirrors'
 
-    $TotalDownloads = $ListofPackagestoDownload.count
-
-    $SevenZipFilePath = [System.IO.Path]::GetFullPath($Script:ExternalProgramSettings.SevenZipFilePath) 
-       
-    $SourceTypesforDownload = @('Web - Aminet','Web - Github','Web - AminetSearch','Web','Web - Github Emu68 Documentation','Web - WHDLoadWrapper')
-    #$SourceTypesforDownload = $null
-    $FileExtensionsforExtract = @('.lha','.zip','.lzx','.adf')
-   # $FileExtensionsforExtract = $null
+    $TotalDownloads = $PackagestoDownload.Count
     $DownloadNumber = 0
 
-
-   # foreach ($Line in ($ListofPackagestoDownload | where-object {$_.SourceLocation -eq "Roadshow - Demo.lha"})   ){
-
-    foreach ( $Line in $ListofPackagestoDownload ){
+    foreach ( $Line in $PackagestoDownload ){
         $DownloadNumber ++
-        $DownloadFileExtension = [System.IO.Path]::GetExtension($line.OutputLocation)
-        $NameofDLNoExtension  = [System.IO.Path]::GetFileNameWithoutExtension($line.OutputLocation)      
-        Write-InformationMessage -Message  "Processing $($line.OutputLocation) `($DownloadNumber/$TotalDownloads`)" -NewLineBefore
-        If (($Line.SourceType -in $SourceTypesforDownload) -and ($Line.DownloadFileFlag -eq $true)) {
+        Write-InformationMessage -Message  "Processing Package(s): `"$($line.PackageName)`" File: `"$($line.SourceLocation)`" ($DownloadNumber/$TotalDownloads)" -NewLineBefore
+        If ($Line.DownloadFileFlag -eq $true) {
             $DownloadSuccess = $false
-            If ($Line.SourceType -match "Github"){
-                $DownloadSuccess =  (Get-AmigaFileWeb -URL $Line.RevisedDownloadURL -LocationforDL $line.OutputLocation -NumberofAttempts 3  -turranclient $Script:GUICurrentStatus.HttpClientTurran -httpclient $Script:GUICurrentStatus.HttpClientPowerShell)
-            } 
-            elseif ($Line.SourceType -match "Web - Aminet") {
-                $DownloadSuccess =  (Get-AmigaFileWeb -URL $Line.RevisedDownloadURL -AminetMirrors (Get-InputFileCSV -CSV 'AminetMirrors') -LocationforDL $line.OutputLocation -NumberofAttempts 1 -turranclient $Script:GUICurrentStatus.HttpClientTurran -httpclient $Script:GUICurrentStatus.HttpClientPowerShell)                
+            $Hash = if ($line.PerformHashCheck -eq $true) { $line.Hash } else { $null }
+            $DownloadParams = @{
+                URL                     = $line.RevisedDownloadURL
+                BackupURL               = $null
+                LocationforDL           = $line.OutputLocation
+                AminetMirrors           = $null
+                NumberofAttempts        = $null
+                RunParallel             = $false
+                HashtoCheck             = $Hash
+                TurranClient            = $Script:GUICurrentStatus.HttpClientTurran  
+                HttpClient              = $Script:GUICurrentStatus.HttpClientPowerShell 
+            }
+            if ( $Line.SourceType -in $AminetSourceTypes ) {
+                $DownloadParams['AminetMirrors'] = $AminetMirrors
+                $DownloadParams['NumberofAttempts'] = 1 
+            }
+            elseif ( $Line.SourceType -in $GithubSourceTypes ){
+                $DownloadParams['NumberofAttempts'] = 3 
+            }
+            elseif ( $Line.SourceType -in $WebSourceTypes ){
+                $DownloadParams['NumberofAttempts'] = 3
+                $DownloadParams['BackupURL'] =  $Line.BackupURL
             }
             else {
-                $DownloadSuccess =  (Get-AmigaFileWeb -URL $Line.RevisedDownloadURL -LocationforDL $line.OutputLocation -BackupURL $Line.BackupURL -NumberofAttempts 3 -turranclient $Script:GUICurrentStatus.HttpClientTurran -httpclient $Script:GUICurrentStatus.HttpClientPowerShell)
+                Write-ErrorMessage "Unexpected SourceType: $($Line.SourceType)"
+                exit
             }
-            if ($DownloadSuccess -eq $false){
-                Write-ErrorMessage -Message "Error in downloaded packages! Unable to continue!"
+            
+            $DownloadStatus = Get-AmigaFileWeb @DownloadParams
+            
+            if ($DownloadStatus.DownloadSuccess -eq $false){
+                Write-ErrorMessage -Message "Error in downloaded package! Unable to continue!"
                 Write-InformationMessage -Message "Deleting package $($line.OutputLocation)"
                 if (Test-path -Path $($line.OutputLocation)){
                     Remove-Item -Path $($line.OutputLocation) -Force -ErrorAction SilentlyContinue
                 }
                 exit                                    
             }  
-            If ($Line.PerformHashCheck -eq $true){
-                if ((Compare-FileHash -FiletoCheck $line.OutputLocation -HashtoCheck $Line.Hash -RunParallel $false) -eq $false){
-                    Write-ErrorMessage -Message "Error in downloaded packages! Unable to continue!"
-                    Write-InformationMessage -Message "Deleting package $($line.OutputLocation)"
-                    if (Test-path -Path $($line.OutputLocation)){
-                       Remove-Item -Path $($line.OutputLocation) -Force -ErrorAction SilentlyContinue
-                    }
-                    exit
-                }
-            }              
+             
         }
         else {
-            Write-InformationMessage -Message  "No Download required for $($line.OutputLocation)"
+            Write-InformationMessage -Message  "File already downloaded."
         }
         
-        if ($DownloadFileExtension -in $FileExtensionsforExtract){
-            If ($DownloadFileExtension -in @('.lha','.zip','.lzx')){
-                $ExtractionFolder = Join-PathMulti $Script:Settings.WebPackagesDownloadLocation $NameofDLNoExtension -UseFullPath
-            }
-            elseif ($DownloadFileExtension -eq '.adf'){
-                $ExtractionFolder = join-pathMulti $Script:Settings.ADFTemporaryFiles $Line.SourceLocation -UseFullPath
-            }
-            If (($DownloadFileExtension -in @('.lha','.zip','.lzx')) -and (Test-Path $ExtractionFolder -PathType Container)){
-                Remove-Item $ExtractionFolder -Recurse -Force
-            }
-            If (-not (Test-Path $ExtractionFolder -PathType Container)){
-                $null = New-Item $ExtractionFolder -ItemType Directory
-            }
-            $FileNametoUse = if ($Line.SourceType -eq "UserFiles - Local - Archive" -or $Line.SourceType -eq "Local - Archive") { $Line.SourceLocation } else { $Line.OutputLocation }
-            $DownloadstoProcess = @(
-                [PSCustomObject]@{
-                    ArchiveFileName = $FileNametoUse
-                    ArchiveFileNameNoExtension = [System.IO.Path]::GetFileNameWithoutExtension($FileNametoUse)
-                    ArchiveFileExtension = [System.IO.Path]::GetExtension($FileNametoUse)
-                    ExtractionFolder = $ExtractionFolder
-                    CDParent = $Line.CDParent
-                    UseLHASAFlag = $Line.UseLHASA
-                    ArchivePassword = $null
-                } 
-
-            )
-            if ($Line.ArchiveinArchiveName){
-                $ExtractionFolderAiA =  join-path $ExtractionFolder "AiA"
-                $ArchiveFileName = join-path $ExtractionFolder $Line.ArchiveinArchiveName
-                If (-not (Test-Path $ExtractionFolderAiA -PathType Container)){
-                    $null = New-Item $ExtractionFolderAiA -ItemType Directory
-                }
-             
-                $DownloadstoProcess += @(
-                    [PSCustomObject]@{
-                        ArchiveFileName = $ArchiveFileName
-                        ArchiveFileNameNoExtension = [System.IO.Path]::GetFileNameWithoutExtension($ArchiveFileName)
-                        ArchiveFileExtension = [System.IO.Path]::GetExtension($ArchiveFileName)
-                        ExtractionFolder = $ExtractionFolderAiA
-                        CDParent = $null
-                        UseLHASAFlag = $Line.UseLHASA
-                        ArchivePassword = $Line.ArchiveinArchivePassword
-                    } 
-                )
-            
-            }
-            foreach ($DownloadtoProcess in $DownloadstoProcess) {
-                 Write-InformationMessage -Message "Extracting files from: $($DownloadtoProcess.ArchiveFileName)"
-                if ($DownloadtoProcess.ArchiveFileExtension -eq '.adf'){
-                    $LogPathStandardOutput = Join-Path  $LogTempFolder "$($DownloadtoProcess.ArchiveFileNameNoExtension)LogStd.txt"
-                    Write-informationMessage -Message "Extracting ADF $($DownloadtoProcess.ArchiveFileName)"
-                    Expand-ADF -Path $DownloadtoProcess.ArchiveFileName -DestinationPath $DownloadtoProcess.ExtractionFolder -Quiet
-                }                   
-                elseif ($DownloadtoProcess.ArchiveFileExtension -eq '.lzx'){
-                    if (-not (Expand-LzxArchive -Path "$($DownloadtoProcess.ArchiveFileName)" -DestinationPath $DownloadtoProcess.ExtractionFolder)){
-                        Write-ErrorMessage -Message "Error extracting $($DownloadtoProcess.ArchiveFileName)! Exiting"
-                    }
-                }                    
-                  
-                elseif ($DownloadtoProcess.ArchiveFileExtension -eq '.lha'){
-                    Expand-LhaArchive -Path $DownloadtoProcess.ArchiveFileName -DestinationPath $DownloadtoProcess.ExtractionFolder -ReplaceChar "_" -Quiet -NoProgress        
-                 }
-                else{
-                    $LogPathStandardOutput = Join-Path  $LogTempFolder "$($DownloadtoProcess.ArchiveFileNameNoExtension)LogStd.txt"
-                    if ($DownloadtoProcess.ArchivePassword){
-                        & $SevenZipFilePath "x" "-o$($DownloadtoProcess.ExtractionFolder)" "-p$($DownloadtoProcess.ArchivePassword)" "$($DownloadtoProcess.ArchiveFileName)" "-y" 2>&1 | Out-File -FilePath $LogPathStandardOutput -Encoding UTF8                     
-                    }
-                    else {
-                        & $SevenZipFilePath "x" "-o$($DownloadtoProcess.ExtractionFolder)" "$($DownloadtoProcess.ArchiveFileName)" "-y" 2>&1 | Out-File -FilePath $LogPathStandardOutput -Encoding UTF8                        
-                    } 
-                    if ($LASTEXITCODE -ne 0) {
-                        Write-ErrorMessage -Message "Error extracting $($DownloadtoProcess.ArchiveFileName)! Exiting"
-                        exit
-                    }                       
-                }   
-
-            }
-        }
     }         
 
 }

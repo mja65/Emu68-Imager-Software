@@ -1,14 +1,9 @@
 function Update-Emu68ImagerDocumentation {
     param (
-        $Emu68ImagerDocumentationPath
+        $Emu68ImagerDocumentationContent
     )
 
-   # $Emu68ImagerDocumentationPath = 'E:\PiStorm\Docs\test.html'
-   
-
-    $URLContent = Get-Content $Emu68ImagerDocumentationPath
-
-    $RevisedURLContent = foreach ($Line in $URLContent){
+    $RevisedURLContent = foreach ($Line in $Emu68ImagerDocumentationContent){
         if ((([System.IO.Path]::GetFileName($Emu68ImagerDocumentationPath)) -eq "Emu68-Imager.html") -or (([System.IO.Path]::GetFileName($Emu68ImagerDocumentationPath)) -eq "index.html")) {
             $Line = $Line -replace '<a href="/Emu68-Imager/', '<a href="./html/'
             $Line = $Line -replace '<a href="https://mja65.github.io/Emu68-Imager/', '<a href="./index.html'
@@ -21,9 +16,8 @@ function Update-Emu68ImagerDocumentation {
         }
         $Line
     }
-    set-content $Emu68ImagerDocumentationPath -Value $RevisedURLContent
 
-    return
+    return $RevisedURLContent
 
 }
                              

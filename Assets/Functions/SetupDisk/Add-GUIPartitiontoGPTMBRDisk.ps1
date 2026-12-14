@@ -73,6 +73,7 @@ function Add-GUIPartitiontoGPTMBRDisk {
     }
     
     $NewPartition.PartitionSizeBytes = [int64]$SizeBytes
+    #Write-Host "VolumeName is: $VolumeName"
     if ($VolumeName){
         $NewPartition.VolumeName = $VolumeName
     }

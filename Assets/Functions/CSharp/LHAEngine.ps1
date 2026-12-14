@@ -32,6 +32,29 @@
     Get-LhaArchive -Path "C:\Amiga\Tools.lha" -PreserveAccents | Format-Table OriginalPath, CleansedPath, Method, OriginalSize
 
 .EXAMPLE
+    # Work with files in memory without extracting to disk:
+    $archive = Open-LhaArchive -Path "C:\Amiga\Tools.lha"
+    $archive.Files | ForEach-Object { Write-Host "$($_.CleansedPath): $($_.OriginalSize) bytes" }
+    $readme = $archive["Tools.readme"].ReadAllText()
+
+.EXAMPLE
+    # Read files directly via pipeline without manual extraction:
+    Get-LhaArchive -Path "C:\Amiga\Tools.lha" | Where-Object { $_.CleansedPath -like "*.txt" } | ForEach-Object {
+        $_.ReadAllText()
+    }
+
+.EXAMPLE
+    # In-memory byte array usage (no temporary files on disk needed!):
+    $LHABytes = [System.IO.File]::ReadAllBytes("C:\path\to\ExampleArchive.lha")
+    $archive = Open-LhaArchive -Bytes $LHABytes
+    $readme = $archive["Readme.txt"].ReadAllText()
+    $archive["icon.info"].Extract("C:\Extracted")
+    # Or extract entirely from bytes:
+    Expand-LhaArchive -Bytes $LHABytes -DestinationPath "C:\Extracted"
+    # Or direct C# engine:
+    $headers = [AmigaLha.LhaEngine]::ReadHeaders($LHABytes, '_', $true)
+
+.EXAMPLE
     if (Test-LhaArchive -Path "C:\Amiga\Games.lha" -Quiet) { Write-Host "Archive is 100% valid!" }
 #>
 
@@ -48,6 +71,8 @@ namespace AmigaLha
 {
     public class LhaEntry
     {
+        public string ArchivePath { get; set; }
+        internal byte[] ArchiveBytes { get; set; }
         public string OriginalPath { get; set; }
         public string CleansedPath { get; set; }
         public string Method { get; set; }
@@ -59,6 +84,203 @@ namespace AmigaLha
         public char OsId { get; set; }
         public bool IsDirectory { get; set; }
         public long DataOffset { get; set; }
+
+        public byte[] ReadAllBytes()
+        {
+            if (this.ArchiveBytes != null)
+            {
+                return LhaEngine.DecompressEntryBytes(this.ArchiveBytes, this);
+            }
+            return LhaEngine.DecompressEntryBytes(this.ArchivePath, this);
+        }
+
+        public byte[] GetBytes()
+        {
+            return ReadAllBytes();
+        }
+
+        public Stream OpenRead()
+        {
+            return new MemoryStream(ReadAllBytes(), false);
+        }
+
+        public string ReadAllText(Encoding encoding = null)
+        {
+            if (this.ArchiveBytes != null)
+            {
+                return LhaEngine.ReadEntryText(this.ArchiveBytes, this, encoding);
+            }
+            return LhaEngine.ReadEntryText(this.ArchivePath, this, encoding);
+        }
+
+        public string GetText()
+        {
+            return ReadAllText(null);
+        }
+
+        public LhaExtractionResult Extract(string destinationPath, bool verifyCrc = true)
+        {
+            if (this.ArchiveBytes != null)
+            {
+                return LhaEngine.ExtractEntry(this.ArchiveBytes, this, destinationPath, verifyCrc);
+            }
+            return LhaEngine.ExtractEntry(this.ArchivePath, this, destinationPath, verifyCrc);
+        }
+
+        public LhaExtractionResult Test()
+        {
+            if (this.ArchiveBytes != null)
+            {
+                return LhaEngine.TestEntry(this.ArchiveBytes, this);
+            }
+            return LhaEngine.TestEntry(this.ArchivePath, this);
+        }
+
+        public override string ToString()
+        {
+            return string.Format("{0} ({1} bytes, {2})", CleansedPath, OriginalSize, Method);
+        }
+    }
+
+    public class LhaArchive : IDisposable
+    {
+        public string ArchivePath { get; set; }
+        internal byte[] ArchiveBytes { get; set; }
+        public List<LhaEntry> Entries { get; set; }
+
+        public LhaArchive()
+        {
+            Entries = new List<LhaEntry>();
+        }
+
+        public LhaArchive(string archivePath, char replaceChar = '_', bool convertUnicode = false)
+        {
+            ArchivePath = archivePath;
+            Entries = LhaEngine.ReadHeaders(archivePath, replaceChar, convertUnicode);
+        }
+
+        public LhaArchive(byte[] archiveBytes, char replaceChar = '_', bool convertUnicode = false)
+        {
+            ArchiveBytes = archiveBytes;
+            ArchivePath = "[Memory]";
+            Entries = LhaEngine.ReadHeaders(archiveBytes, replaceChar, convertUnicode);
+        }
+
+        public List<LhaEntry> Files
+        {
+            get
+            {
+                List<LhaEntry> files = new List<LhaEntry>();
+                if (Entries != null)
+                {
+                    for (int i = 0; i < Entries.Count; i++)
+                    {
+                        if (!Entries[i].IsDirectory) files.Add(Entries[i]);
+                    }
+                }
+                return files;
+            }
+        }
+
+        public List<LhaEntry> Directories
+        {
+            get
+            {
+                List<LhaEntry> dirs = new List<LhaEntry>();
+                if (Entries != null)
+                {
+                    for (int i = 0; i < Entries.Count; i++)
+                    {
+                        if (Entries[i].IsDirectory) dirs.Add(Entries[i]);
+                    }
+                }
+                return dirs;
+            }
+        }
+
+        public int Count
+        {
+            get { return (Entries != null) ? Entries.Count : 0; }
+        }
+
+        public LhaEntry this[string path]
+        {
+            get { return GetEntry(path); }
+        }
+
+        public LhaEntry this[int index]
+        {
+            get { return (Entries != null && index >= 0 && index < Entries.Count) ? Entries[index] : null; }
+        }
+
+        public LhaEntry GetEntry(string path)
+        {
+            if (string.IsNullOrEmpty(path) || Entries == null) return null;
+            string norm = path.Replace('/', Path.DirectorySeparatorChar).Trim(Path.DirectorySeparatorChar);
+            for (int i = 0; i < Entries.Count; i++)
+            {
+                LhaEntry e = Entries[i];
+                if (string.Equals(e.CleansedPath.Replace('/', Path.DirectorySeparatorChar).Trim(Path.DirectorySeparatorChar), norm, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(e.OriginalPath.Replace('/', Path.DirectorySeparatorChar).Trim(Path.DirectorySeparatorChar), norm, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(Path.GetFileName(e.CleansedPath), norm, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(Path.GetFileName(e.OriginalPath), norm, StringComparison.OrdinalIgnoreCase))
+                {
+                    return e;
+                }
+            }
+            return null;
+        }
+
+        public byte[] ReadAllBytes(string path)
+        {
+            LhaEntry entry = GetEntry(path);
+            if (entry == null) throw new FileNotFoundException("Entry not found in LHA archive: " + path);
+            return entry.ReadAllBytes();
+        }
+
+        public string ReadAllText(string path, Encoding encoding = null)
+        {
+            LhaEntry entry = GetEntry(path);
+            if (entry == null) throw new FileNotFoundException("Entry not found in LHA archive: " + path);
+            return entry.ReadAllText(encoding);
+        }
+
+        public Stream OpenRead(string path)
+        {
+            LhaEntry entry = GetEntry(path);
+            if (entry == null) throw new FileNotFoundException("Entry not found in LHA archive: " + path);
+            return entry.OpenRead();
+        }
+
+        public LhaExtractionResult ExtractEntry(string path, string destinationPath, bool verifyCrc = true)
+        {
+            LhaEntry entry = GetEntry(path);
+            if (entry == null) throw new FileNotFoundException("Entry not found in LHA archive: " + path);
+            return entry.Extract(destinationPath, verifyCrc);
+        }
+
+        public List<LhaExtractionResult> ExtractAll(string destinationPath, bool verifyCrc = true)
+        {
+            List<LhaExtractionResult> results = new List<LhaExtractionResult>();
+            if (Entries == null) return results;
+            for (int i = 0; i < Entries.Count; i++)
+            {
+                results.Add(Entries[i].Extract(destinationPath, verifyCrc));
+            }
+            return results;
+        }
+
+        public void Dispose()
+        {
+        }
+
+        public override string ToString()
+        {
+            string name = !string.IsNullOrEmpty(ArchivePath) && ArchivePath != "[Memory]"
+                ? Path.GetFileName(ArchivePath)
+                : string.Format("[Memory: {0} bytes]", (ArchiveBytes != null) ? ArchiveBytes.Length : 0);
+            return string.Format("LhaArchive: '{0}' ({1} entries, {2} files)", name, Count, Files.Count);
+        }
     }
 
     public class LhaExtractionResult
@@ -491,19 +713,61 @@ namespace AmigaLha
 
     public static class LhaEngine
     {
+        public static List<LhaEntry> ReadHeaders(string filePath)
+        {
+            return ReadHeaders(filePath, '_', false);
+        }
+
+        public static List<LhaEntry> ReadHeaders(string filePath, char replaceChar)
+        {
+            return ReadHeaders(filePath, replaceChar, false);
+        }
+
         public static List<LhaEntry> ReadHeaders(string filePath, char replaceChar, bool convertUnicode)
         {
-            List<LhaEntry> entries = new List<LhaEntry>();
             using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536))
-            using (BinaryReader br = new BinaryReader(fs))
             {
-                while (fs.Position + 7 < fs.Length)
+                return ReadHeadersFromStream(fs, filePath, null, replaceChar, convertUnicode);
+            }
+        }
+
+        public static List<LhaEntry> ReadHeaders(byte[] archiveBytes)
+        {
+            return ReadHeaders(archiveBytes, '_', false);
+        }
+
+        public static List<LhaEntry> ReadHeaders(byte[] archiveBytes, char replaceChar)
+        {
+            return ReadHeaders(archiveBytes, replaceChar, false);
+        }
+
+        public static List<LhaEntry> ReadHeaders(byte[] archiveBytes, char replaceChar, bool convertUnicode)
+        {
+            if (archiveBytes == null) throw new ArgumentNullException("archiveBytes");
+            using (MemoryStream ms = new MemoryStream(archiveBytes, false))
+            {
+                return ReadHeadersFromStream(ms, null, archiveBytes, replaceChar, convertUnicode);
+            }
+        }
+
+        public static List<LhaEntry> ReadHeaders(Stream stream, char replaceChar = '_', bool convertUnicode = false)
+        {
+            if (stream == null) throw new ArgumentNullException("stream");
+            return ReadHeadersFromStream(stream, null, null, replaceChar, convertUnicode);
+        }
+
+        private static List<LhaEntry> ReadHeadersFromStream(Stream stream, string filePath, byte[] archiveBytes, char replaceChar, bool convertUnicode)
+        {
+            List<LhaEntry> entries = new List<LhaEntry>();
+            using (BinaryReader br = new BinaryReader(stream))
+            {
+                while (stream.Position + 7 < stream.Length)
                 {
-                    long headerStart = fs.Position;
+                    long headerStart = stream.Position;
                     byte headerSize = br.ReadByte();
                     if (headerSize == 0) break;
 
-                    if (headerStart + headerSize + 2 > fs.Length) break;
+                    if (headerStart + headerSize + 2 > stream.Length) break;
 
                     byte checksum = br.ReadByte();
                     byte[] methodBytes = br.ReadBytes(5);
@@ -533,7 +797,6 @@ namespace AmigaLha
                         timestamp = ParseDosTime(timeRaw);
                         byte nameLen = br.ReadByte();
                         byte[] nameBytes = br.ReadBytes(nameLen);
-                        // Explicit ISO-8859-1 conversion to Unicode (bypassing ACP translation anomalies)
                         filename = AmigaSanitizer.DecodeIso8859(nameBytes);
                         crc16 = br.ReadUInt16();
 
@@ -548,26 +811,26 @@ namespace AmigaLha
                         byte[] nameBytes = br.ReadBytes(nameLen);
                         filename = AmigaSanitizer.DecodeIso8859(nameBytes);
                         crc16 = br.ReadUInt16();
-                        osId = (fs.Position < fs.Length) ? (char)br.ReadByte() : 'A';
+                        osId = (stream.Position < stream.Length) ? (char)br.ReadByte() : 'A';
 
                         long extStart = headerStart + headerSize;
-                        fs.Seek(extStart, SeekOrigin.Begin);
+                        stream.Seek(extStart, SeekOrigin.Begin);
 
                         int extTotal = 0;
-                        while (fs.Position + 2 <= fs.Length)
+                        while (stream.Position + 2 <= stream.Length)
                         {
                             ushort extSize = br.ReadUInt16();
                             if (extSize == 0) break;
                             extTotal += extSize;
 
-                            long nextExtPos = fs.Position - 2 + extSize;
-                            if (nextExtPos > fs.Length || nextExtPos < fs.Position) break;
+                            long nextExtPos = stream.Position - 2 + extSize;
+                            if (nextExtPos > stream.Length || nextExtPos < stream.Position) break;
 
-                            if (extSize >= 3 && fs.Position < fs.Length)
+                            if (extSize >= 3 && stream.Position < stream.Length)
                             {
                                 byte extType = br.ReadByte();
                                 int extDataLen = extSize - 3;
-                                if (extDataLen > 0 && fs.Position + extDataLen <= fs.Length)
+                                if (extDataLen > 0 && stream.Position + extDataLen <= stream.Length)
                                 {
                                     byte[] extData = br.ReadBytes(extDataLen);
                                     if (extType == 0x01)
@@ -581,13 +844,13 @@ namespace AmigaLha
                                 }
                             }
 
-                            if (fs.Position < nextExtPos)
+                            if (stream.Position < nextExtPos)
                             {
-                                fs.Seek(nextExtPos, SeekOrigin.Begin);
+                                stream.Seek(nextExtPos, SeekOrigin.Begin);
                             }
                         }
 
-                        dataOffset = fs.Position;
+                        dataOffset = stream.Position;
                         uint actualComp = (compSize >= (uint)extTotal) ? (compSize - (uint)extTotal) : compSize;
                         compSize = actualComp;
                         nextHeader = dataOffset + compSize;
@@ -595,26 +858,26 @@ namespace AmigaLha
                     else if (level == 2)
                     {
                         ushort totalHeaderSize = (ushort)(headerSize | (checksum << 8));
-                        if (totalHeaderSize < 24 || headerStart + totalHeaderSize > fs.Length) break;
+                        if (totalHeaderSize < 24 || headerStart + totalHeaderSize > stream.Length) break;
 
                         timestamp = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(timeRaw);
                         crc16 = br.ReadUInt16();
-                        osId = (fs.Position < fs.Length) ? (char)br.ReadByte() : 'A';
+                        osId = (stream.Position < stream.Length) ? (char)br.ReadByte() : 'A';
 
-                        fs.Seek(headerStart + 24, SeekOrigin.Begin);
-                        while (fs.Position + 2 <= headerStart + totalHeaderSize)
+                        stream.Seek(headerStart + 24, SeekOrigin.Begin);
+                        while (stream.Position + 2 <= headerStart + totalHeaderSize)
                         {
                             ushort extSize = br.ReadUInt16();
                             if (extSize == 0) break;
 
-                            long nextExtPos = fs.Position - 2 + extSize;
-                            if (nextExtPos > headerStart + totalHeaderSize || nextExtPos < fs.Position) break;
+                            long nextExtPos = stream.Position - 2 + extSize;
+                            if (nextExtPos > headerStart + totalHeaderSize || nextExtPos < stream.Position) break;
 
-                            if (extSize >= 3 && fs.Position < fs.Length)
+                            if (extSize >= 3 && stream.Position < stream.Length)
                             {
                                 byte extType = br.ReadByte();
                                 int extDataLen = extSize - 3;
-                                if (extDataLen > 0 && fs.Position + extDataLen <= fs.Length)
+                                if (extDataLen > 0 && stream.Position + extDataLen <= stream.Length)
                                 {
                                     byte[] extData = br.ReadBytes(extDataLen);
                                     if (extType == 0x01)
@@ -628,9 +891,9 @@ namespace AmigaLha
                                 }
                             }
 
-                            if (fs.Position < nextExtPos)
+                            if (stream.Position < nextExtPos)
                             {
-                                fs.Seek(nextExtPos, SeekOrigin.Begin);
+                                stream.Seek(nextExtPos, SeekOrigin.Begin);
                             }
                         }
 
@@ -653,6 +916,8 @@ namespace AmigaLha
 
                     LhaEntry entry = new LhaEntry
                     {
+                        ArchivePath = filePath,
+                        ArchiveBytes = archiveBytes,
                         OriginalPath = fullRawPath,
                         CleansedPath = cleansed,
                         Method = method,
@@ -668,12 +933,12 @@ namespace AmigaLha
 
                     entries.Add(entry);
 
-                    if (nextHeader >= fs.Length)
+                    if (nextHeader >= stream.Length)
                     {
                         break;
                     }
 
-                    fs.Seek(nextHeader, SeekOrigin.Begin);
+                    stream.Seek(nextHeader, SeekOrigin.Begin);
                 }
             }
             return entries;
@@ -699,6 +964,16 @@ namespace AmigaLha
 
         public static LhaExtractionResult TestEntry(string archivePath, LhaEntry entry)
         {
+            return TestEntryCore(archivePath, null, entry);
+        }
+
+        public static LhaExtractionResult TestEntry(byte[] archiveBytes, LhaEntry entry)
+        {
+            return TestEntryCore(null, archiveBytes, entry);
+        }
+
+        private static LhaExtractionResult TestEntryCore(string archivePath, byte[] archiveBytes, LhaEntry entry)
+        {
             LhaExtractionResult result = new LhaExtractionResult
             {
                 Entry = entry,
@@ -706,6 +981,12 @@ namespace AmigaLha
                 ErrorMessage = string.Empty,
                 OutputFilePath = string.Empty
             };
+
+            if (entry == null)
+            {
+                result.ErrorMessage = "Entry cannot be null.";
+                return result;
+            }
 
             if (entry.IsDirectory)
             {
@@ -716,7 +997,13 @@ namespace AmigaLha
 
             try
             {
-                byte[] decompressed = DecompressData(archivePath, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method);
+                byte[] effectiveBytes = (archiveBytes != null) ? archiveBytes : entry.ArchiveBytes;
+                string effectiveArchive = string.IsNullOrEmpty(archivePath) ? entry.ArchivePath : archivePath;
+
+                byte[] decompressed = (effectiveBytes != null)
+                    ? DecompressData(effectiveBytes, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method)
+                    : DecompressData(effectiveArchive, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method);
+
                 ushort calcCrc = LhaCrc16.Compute(decompressed);
                 result.CalculatedCrc = calcCrc;
                 result.CrcMatches = (entry.Crc16 == 0 || calcCrc == entry.Crc16);
@@ -736,7 +1023,123 @@ namespace AmigaLha
             return result;
         }
 
-        public static LhaExtractionResult ExtractEntry(string archivePath, LhaEntry entry, string destinationFolder, bool verifyCrc)
+        public static LhaArchive OpenArchive(string archivePath)
+        {
+            return new LhaArchive(archivePath, '_', false);
+        }
+
+        public static LhaArchive OpenArchive(string archivePath, char replaceChar)
+        {
+            return new LhaArchive(archivePath, replaceChar, false);
+        }
+
+        public static LhaArchive OpenArchive(string archivePath, char replaceChar, bool convertUnicode)
+        {
+            return new LhaArchive(archivePath, replaceChar, convertUnicode);
+        }
+
+        public static LhaArchive OpenArchive(byte[] archiveBytes)
+        {
+            return new LhaArchive(archiveBytes, '_', false);
+        }
+
+        public static LhaArchive OpenArchive(byte[] archiveBytes, char replaceChar)
+        {
+            return new LhaArchive(archiveBytes, replaceChar, false);
+        }
+
+        public static LhaArchive OpenArchive(byte[] archiveBytes, char replaceChar, bool convertUnicode)
+        {
+            return new LhaArchive(archiveBytes, replaceChar, convertUnicode);
+        }
+
+        public static byte[] DecompressEntryBytes(string archivePath, LhaEntry entry)
+        {
+            if (entry == null || entry.IsDirectory || entry.OriginalSize == 0) return new byte[0];
+            if (entry.ArchiveBytes != null)
+            {
+                return DecompressData(entry.ArchiveBytes, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method);
+            }
+            string effectiveArchive = string.IsNullOrEmpty(archivePath) ? entry.ArchivePath : archivePath;
+            if (string.IsNullOrEmpty(effectiveArchive) || effectiveArchive == "[Memory]")
+            {
+                throw new ArgumentException("Archive path or in-memory byte array must be provided or set on LhaEntry.");
+            }
+            return DecompressData(effectiveArchive, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method);
+        }
+
+        public static byte[] DecompressEntryBytes(byte[] archiveBytes, LhaEntry entry)
+        {
+            if (entry == null || entry.IsDirectory || entry.OriginalSize == 0) return new byte[0];
+            byte[] effectiveBytes = (archiveBytes != null) ? archiveBytes : entry.ArchiveBytes;
+            if (effectiveBytes != null)
+            {
+                return DecompressData(effectiveBytes, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method);
+            }
+            if (!string.IsNullOrEmpty(entry.ArchivePath) && entry.ArchivePath != "[Memory]")
+            {
+                return DecompressData(entry.ArchivePath, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method);
+            }
+            throw new ArgumentException("Archive byte array or path must be provided or set on LhaEntry.");
+        }
+
+        public static byte[] ReadEntryBytes(string archivePath, LhaEntry entry)
+        {
+            return DecompressEntryBytes(archivePath, entry);
+        }
+
+        public static byte[] ReadEntryBytes(byte[] archiveBytes, LhaEntry entry)
+        {
+            return DecompressEntryBytes(archiveBytes, entry);
+        }
+
+        public static string ReadEntryText(string archivePath, LhaEntry entry, Encoding encoding = null)
+        {
+            if (entry == null || entry.IsDirectory || entry.OriginalSize == 0) return string.Empty;
+            byte[] bytes = DecompressEntryBytes(archivePath, entry);
+            return DecodeEntryText(bytes, encoding);
+        }
+
+        public static string ReadEntryText(byte[] archiveBytes, LhaEntry entry, Encoding encoding = null)
+        {
+            if (entry == null || entry.IsDirectory || entry.OriginalSize == 0) return string.Empty;
+            byte[] bytes = DecompressEntryBytes(archiveBytes, entry);
+            return DecodeEntryText(bytes, encoding);
+        }
+
+        private static string DecodeEntryText(byte[] bytes, Encoding encoding)
+        {
+            if (bytes == null || bytes.Length == 0) return string.Empty;
+            if (encoding == null)
+            {
+                if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+                {
+                    return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+                }
+                try
+                {
+                    UTF8Encoding utf8Strict = new UTF8Encoding(false, true);
+                    return utf8Strict.GetString(bytes);
+                }
+                catch
+                {
+                    return Encoding.GetEncoding("ISO-8859-1").GetString(bytes);
+                }
+            }
+            return encoding.GetString(bytes);
+        }
+
+        public static LhaExtractionResult ExtractEntry(string archivePath, LhaEntry entry, string destinationPath, bool verifyCrc)
+        {
+            return ExtractEntryCore(archivePath, null, entry, destinationPath, verifyCrc);
+        }
+
+        public static LhaExtractionResult ExtractEntry(byte[] archiveBytes, LhaEntry entry, string destinationPath, bool verifyCrc)
+        {
+            return ExtractEntryCore(null, archiveBytes, entry, destinationPath, verifyCrc);
+        }
+
+        private static LhaExtractionResult ExtractEntryCore(string archivePath, byte[] archiveBytes, LhaEntry entry, string destinationPath, bool verifyCrc)
         {
             LhaExtractionResult result = new LhaExtractionResult
             {
@@ -747,13 +1150,64 @@ namespace AmigaLha
 
             try
             {
-                string targetPath = Path.Combine(destinationFolder, entry.CleansedPath);
+                if (entry == null)
+                {
+                    result.ErrorMessage = "Entry cannot be null.";
+                    return result;
+                }
+
+                byte[] effectiveBytes = (archiveBytes != null) ? archiveBytes : entry.ArchiveBytes;
+                string effectiveArchive = string.IsNullOrEmpty(archivePath) ? entry.ArchivePath : archivePath;
+
+                if (effectiveBytes == null && (string.IsNullOrEmpty(effectiveArchive) || effectiveArchive == "[Memory]"))
+                {
+                    result.ErrorMessage = "Archive path or byte array must be provided or set on LhaEntry.";
+                    return result;
+                }
+
+                string targetPath;
+                if (string.IsNullOrEmpty(destinationPath))
+                {
+                    targetPath = entry.CleansedPath;
+                }
+                else if (entry.IsDirectory)
+                {
+                    string normDest = destinationPath.Replace('/', Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar);
+                    string normCleansed = entry.CleansedPath.Replace('/', Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar);
+                    if (normDest.EndsWith(normCleansed, StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetPath = destinationPath;
+                    }
+                    else
+                    {
+                        targetPath = Path.Combine(destinationPath, entry.CleansedPath);
+                    }
+                }
+                else
+                {
+                    string normDest = destinationPath.Replace('/', Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar);
+                    string normCleansed = entry.CleansedPath.Replace('/', Path.DirectorySeparatorChar);
+
+                    bool isExplicitFile = File.Exists(destinationPath) ||
+                        (!Directory.Exists(destinationPath) && !destinationPath.EndsWith("/") && !destinationPath.EndsWith(Path.DirectorySeparatorChar.ToString()) && Path.HasExtension(destinationPath));
+
+                    if (normDest.EndsWith(normCleansed, StringComparison.OrdinalIgnoreCase) || isExplicitFile)
+                    {
+                        targetPath = destinationPath;
+                    }
+                    else
+                    {
+                        targetPath = Path.Combine(destinationPath, entry.CleansedPath);
+                    }
+                }
+
                 result.OutputFilePath = targetPath;
 
                 if (entry.IsDirectory)
                 {
                     EnsureDirectoryExists(targetPath);
                     result.Success = true;
+                    result.CrcMatches = true;
                     return result;
                 }
 
@@ -763,7 +1217,10 @@ namespace AmigaLha
                     EnsureDirectoryExists(parentDir);
                 }
 
-                byte[] decompressed = DecompressData(archivePath, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method);
+                byte[] decompressed = (effectiveBytes != null)
+                    ? DecompressData(effectiveBytes, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method)
+                    : DecompressData(effectiveArchive, entry.DataOffset, entry.CompressedSize, entry.OriginalSize, entry.Method);
+
                 ushort calcCrc = LhaCrc16.Compute(decompressed);
                 result.CalculatedCrc = calcCrc;
                 result.CrcMatches = (entry.Crc16 == 0 || calcCrc == entry.Crc16);
@@ -800,59 +1257,74 @@ namespace AmigaLha
             return result;
         }
 
-        private static byte[] DecompressData(string archivePath, long dataOffset, uint compSize, uint origSize, string method)
+        public static byte[] DecompressData(string archivePath, long dataOffset, uint compSize, uint origSize, string method)
         {
             if (origSize == 0) return new byte[0];
-
             using (FileStream fs = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536))
             {
-                if (dataOffset >= fs.Length) return new byte[0];
-                fs.Seek(dataOffset, SeekOrigin.Begin);
+                return DecompressData(fs, dataOffset, compSize, origSize, method);
+            }
+        }
 
-                string m = method.ToLowerInvariant();
-                if (m == "-lh0-" || m == "-lz4-" || m == "-pm0-")
+        public static byte[] DecompressData(byte[] archiveBytes, long dataOffset, uint compSize, uint origSize, string method)
+        {
+            if (origSize == 0) return new byte[0];
+            if (archiveBytes == null) throw new ArgumentNullException("archiveBytes");
+            using (MemoryStream ms = new MemoryStream(archiveBytes, false))
+            {
+                return DecompressData(ms, dataOffset, compSize, origSize, method);
+            }
+        }
+
+        public static byte[] DecompressData(Stream stream, long dataOffset, uint compSize, uint origSize, string method)
+        {
+            if (origSize == 0) return new byte[0];
+            if (dataOffset >= stream.Length) return new byte[0];
+            stream.Seek(dataOffset, SeekOrigin.Begin);
+
+            string m = method.ToLowerInvariant();
+            if (m == "-lh0-" || m == "-lz4-" || m == "-pm0-")
+            {
+                byte[] buf = new byte[origSize];
+                stream.Read(buf, 0, (int)origSize);
+                return buf;
+            }
+            else if (m == "-lh4-")
+            {
+                return DecompressStaticHuffman(stream, compSize, origSize, 12, 14);
+            }
+            else if (m == "-lh5-")
+            {
+                return DecompressStaticHuffman(stream, compSize, origSize, 13, 14);
+            }
+            else if (m == "-lh6-")
+            {
+                return DecompressStaticHuffman(stream, compSize, origSize, 15, 16);
+            }
+            else if (m == "-lh7-")
+            {
+                return DecompressStaticHuffman(stream, compSize, origSize, 16, 17);
+            }
+            else if (m == "-lzs-")
+            {
+                return DecompressLzss(stream, compSize, origSize, 11);
+            }
+            else if (m == "-lz5-")
+            {
+                return DecompressLzss(stream, compSize, origSize, 12);
+            }
+            else
+            {
+                try
                 {
-                    byte[] buf = new byte[origSize];
-                    fs.Read(buf, 0, (int)origSize);
-                    return buf;
+                    return DecompressStaticHuffman(stream, compSize, origSize, 13, 14);
                 }
-                else if (m == "-lh4-")
+                catch
                 {
-                    return DecompressStaticHuffman(fs, compSize, origSize, 12, 14);
-                }
-                else if (m == "-lh5-")
-                {
-                    return DecompressStaticHuffman(fs, compSize, origSize, 13, 14);
-                }
-                else if (m == "-lh6-")
-                {
-                    return DecompressStaticHuffman(fs, compSize, origSize, 15, 16);
-                }
-                else if (m == "-lh7-")
-                {
-                    return DecompressStaticHuffman(fs, compSize, origSize, 16, 17);
-                }
-                else if (m == "-lzs-")
-                {
-                    return DecompressLzss(fs, compSize, origSize, 11);
-                }
-                else if (m == "-lz5-")
-                {
-                    return DecompressLzss(fs, compSize, origSize, 12);
-                }
-                else
-                {
-                    try
-                    {
-                        return DecompressStaticHuffman(fs, compSize, origSize, 13, 14);
-                    }
-                    catch
-                    {
-                        fs.Seek(dataOffset, SeekOrigin.Begin);
-                        byte[] raw = new byte[Math.Min(origSize, compSize)];
-                        fs.Read(raw, 0, raw.Length);
-                        return raw;
-                    }
+                    stream.Seek(dataOffset, SeekOrigin.Begin);
+                    byte[] raw = new byte[Math.Min(origSize, compSize)];
+                    stream.Read(raw, 0, raw.Length);
+                    return raw;
                 }
             }
         }

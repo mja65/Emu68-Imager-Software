@@ -32,11 +32,9 @@ $WPF_DP_Button_AddNewAmigaPartition.add_click({
     }
 
     if (-not ($CurrentNumberofPartitionsonAmigaDisk) -or $CurrentNumberofPartitionsonAmigaDisk -eq 0){
-        $CanAddPartition = $true
         $EmptyAmigaDisk = $true
     }
     else {
-        $CanAddPartition = (Get-Variable -Name $AmigaDiskName).value.CanAddPartition
         $EmptyAmigaDisk = $false
         If (($AddType -eq "AtEnd") -and (-not ($Script:GUICurrentStatus.SelectedAmigaPartition))){
             $PartitionNexttotouse = ($Script:GUICurrentStatus.AmigaPartitionsandBoundaries | Where-Object {$_.PartitionName -match $AmigaDiskName}).PartitionName | Select-Object -Last 1
@@ -45,14 +43,7 @@ $WPF_DP_Button_AddNewAmigaPartition.add_click({
             $PartitionNexttotouse = $Script:GUICurrentStatus.SelectedAmigaPartition.PartitionName
         }
     }
-    
-    if ($CanAddPartition -eq $false) {
-        $null = Show-WarningorError -Msg_Header 'Imported Partition Selected' -Msg_Body 'You cannot add partitions to an imported partition!' -BoxTypeError -ButtonType_OK
-        return        
-    }
-
-    # Write-debug "Addtype is: $Addtype DiskName is: $AmigaDiskName Allows addition of partitions: $CanAddPartition" 
-        
+           
     if ($EmptyAmigaDisk -eq $true){
         $AvailableFreeSpace = (Get-Variable -name $AmigaDiskName).value.DiskSizeBytes
         #Write-debug "Empty Disk - Available free space is: $AvailableFreeSpace"
@@ -66,11 +57,11 @@ $WPF_DP_Button_AddNewAmigaPartition.add_click({
 
     $AmigaDefaultDetails = Get-AmigaPartitionDefaultDetails -AmigaPartition "System"
 
-    if ($AvailableFreeSpace -gt $AmigaDefaultDetail.MaximumSizeBytes) {
-        $AvailableFreeSpace = $AmigaDefaultDetail.MaximumSizeBytes
+    if ($AvailableFreeSpace -gt $AmigaDefaultDetails.MaximumSizeBytes) {
+        $AvailableFreeSpace = $AmigaDefaultDetails.MaximumSizeBytes
     }
 
-    $MinimumFreeSpace = (Get-AmigaNearestSizeBytes -RoundDown $AmigaDefaultDetail.MinimumSizeBytes)
+    $MinimumFreeSpace = (Get-AmigaNearestSizeBytes -RoundDown $AmigaDefaultDetails.MinimumSizeBytes)
     if ($AvailableFreeSpace -lt $MinimumFreeSpace){
         $null = Show-WarningorError -Msg_Header 'No Free Space' -Msg_Body 'Insufficient freespace to create partition!' -BoxTypeError -ButtonType_OK
     }
@@ -84,7 +75,7 @@ $WPF_DP_Button_AddNewAmigaPartition.add_click({
     
             #Write-Host "$AmigaDiskName $AddType $PartitionNexttotouse"
 
-            Add-GUIPartitiontoAmigaDisk -AmigaDiskName $AmigaDiskName -AddType $AddType -DeviceName $DeviceandVolumeNametoUse.DeviceName -VolumeName $DeviceandVolumeNametoUse.VolumeName -PartitionNameNextto $PartitionNexttotouse -SizeBytes (Get-AmigaNearestSizeBytes -RoundDown -SizeBytes $SpacetoUse) -Buffers $WorkDefaultValues.Buffers -DosType $WorkDefaultValues.DosType -NoMount $WorkDefaultValues.NoMountFlag -Bootable $WorkDefaultValues.BootableFlag -Priority ([int]$WorkDefaultValues.Priority) -MaxTransfer $WorkDefaultValues.MaxTransfer -Mask $WorkDefaultValues.Mask
+            Add-GUIPartitiontoAmigaDisk -AmigaDiskName $AmigaDiskName -AddType $AddType -PartitionTypeAmiga "Work" -DeviceName $DeviceandVolumeNametoUse.DeviceName -VolumeName $DeviceandVolumeNametoUse.VolumeName -PartitionNameNextto $PartitionNexttotouse -SizeBytes (Get-AmigaNearestSizeBytes -RoundDown -SizeBytes $SpacetoUse) -Buffers $WorkDefaultValues.Buffers -DosType $WorkDefaultValues.DosType -NoMount $WorkDefaultValues.NoMountFlag -Bootable $WorkDefaultValues.BootableFlag -Priority ([int]$WorkDefaultValues.Priority) -MaxTransfer $WorkDefaultValues.MaxTransfer -Mask $WorkDefaultValues.Mask
     
             Update-UI -DiskPartitionWindow
 

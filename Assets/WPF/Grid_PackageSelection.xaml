@@ -1,4 +1,4 @@
-             <Grid x:Name="Window_PackageSelection" Background="Transparent" Margin="120,40,0,0" Height="600" VerticalAlignment="Top" HorizontalAlignment="Left" Visibility="Visible"
+             <Grid x:Name="Window_PackageSelection" Background="Transparent" Margin="120,40,0,0" Height="560" VerticalAlignment="Top" HorizontalAlignment="Left" Visibility="Visible"
 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"

@@ -17,6 +17,12 @@ function Get-HighlightedGUIPartition {
     }
 
     $PartitionDetails = ($Script:GUICurrentStatus.AmigaPartitionsandBoundaries + $Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries)
+ 
+         
+    if (($WPF_DP_Amiga_GroupBox.Visibility -eq 'Visible') -and (($Script:GUICurrentStatus.AmigaPartitionsandBoundaries).height | Select-Object -unique) -eq 0){
+        $WPF_DP_DiskGrid_Amiga.UpdateLayout()
+        $Script:GUICurrentStatus.AmigaPartitionsandBoundaries = @(Get-AllGUIPartitionBoundaries -Amiga)
+    }
 
     $FoundPartition = $null
 

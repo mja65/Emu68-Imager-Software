@@ -21,7 +21,7 @@
         }
     }
         
-    $DeletionErrors = Show-SpinnerWhileDeleting -ScriptBlock $cleanupScript 
+    $DeletionErrors = Show-Spinner -Message "Deleting files process" -ScriptBlock $cleanupScript 
 
     If ($DeletionErrors) {
         Write-ErrorMessage "Unable to delete files!"
