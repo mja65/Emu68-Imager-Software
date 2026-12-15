@@ -25,7 +25,7 @@ function Remove-ZipArchive {
         Remove-Variable -Name obj -ErrorAction SilentlyContinue
     }
 
-    # [GC]::Collect()
-    # [GC]::WaitForPendingFinalizers()
-    # [GC]::Collect()
+    [GC]::Collect()
+    [GC]::WaitForPendingFinalizers()
+    [GC]::Collect()
 }

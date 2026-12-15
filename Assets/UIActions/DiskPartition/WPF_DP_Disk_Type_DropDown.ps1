@@ -28,6 +28,7 @@ $WPF_DP_Disk_Type_DropDown.add_selectionChanged({
     #Write-Host "Passed check of changing DiskType. Disktype is: $($Script:GUIActions.DiskType)"
     #Write-Host "Trying to change Disktype through dropdown"
     $Script:GUIActions.DiskType = $ChangedDiskTypeDetails.DiskType
+    $Script:GUIActions.OutputType = $null
     #Write-Host "Changed Disktype. Disktype is now: $($Script:GUIActions.DiskType)"    
 
     if ($Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries) {

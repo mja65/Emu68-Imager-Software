@@ -36,7 +36,7 @@ function Write-FoldersandIcons {
        $IconTasks.Add([PSCustomObject]@{
            InfoFileType     = "Disk"
            DiskType         = $Script:GUIActions.DiskType
-           IconType         = ($PartitionTypes.Where({ $_.PartitionCodeEmu68Imager -eq $Drive.PartitionSubType })).PartitionType    
+           IconType         = "Data"
            VolumeName       = $Drive.VolumeName
            DestinationPath  = Join-PathMulti $Script:Settings.InterimAmigaDrives $Drive.VolumeName "disk.info" -UseFullPath -ExtendedPrefix
         })
