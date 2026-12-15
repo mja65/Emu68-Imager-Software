@@ -8,12 +8,19 @@
                Title="" Height="500" Width="1000" HorizontalAlignment="Center" VerticalAlignment="Center" Topmost="True" WindowStartupLocation="CenterOwner" Top="400" Left="600">
   
     <Grid Background="#FFE5E5E5">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="30"/>
+        </Grid.RowDefinitions>
+    <!-- Scroll bars appear when the window is smaller than the layout below (e.g. small screens or high display scaling) -->
+    <ScrollViewer x:Name="MainScroller" Grid.Row="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+    <Grid Background="#FFE5E5E5" MinWidth="960" MinHeight="400">
         <DataGrid Name="Datagrid" IsReadOnly="True"  AutoGenerateColumns="False" HorizontalAlignment="Center" Margin="0,100,0,0"  Width="800" VerticalAlignment="Top" HorizontalScrollBarVisibility="Auto" GridLinesVisibility="None" HorizontalGridLinesBrush="#FF505050" VerticalGridLinesBrush="#FF505050" AlternatingRowBackground="LightGray" 
                   RowBackground="White" >
            
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Area" Binding="{Binding Area}" Width="200"/>
-                <DataGridTextColumn Header="Issue" Binding="{Binding Issue}" Width="600">
+                <DataGridTextColumn Header="Issue" Binding="{Binding Issue}" Width="*">
                 <DataGridTextColumn.ElementStyle>
              <Style>                            
                  <Setter Property="TextBlock.TextWrapping" Value="Wrap" />
@@ -23,9 +30,14 @@
                     </DataGridTextColumn>
             </DataGrid.Columns>
         </DataGrid>
-        <Button x:Name="OK_Button" Content="OK" HorizontalAlignment="Center" Margin="5,5,5,5" VerticalAlignment="Bottom" Width="40"/>
-         <Label x:Name="label" Content="The following issues have been noted and require addressing prior to the Image or Disk being able to be writen:" HorizontalAlignment="Left" Margin="164,52,0,0" VerticalAlignment="Top"/>
+         <Label x:Name="label" Content="The following issues have been noted and require addressing prior to the Image or Disk being able to be writen:" HorizontalAlignment="Center" Margin="0,52,0,0" VerticalAlignment="Top"/>
  
+    </Grid>
+    </ScrollViewer>
+    <!-- Buttons are outside the scroll area so they are always visible -->
+    <Grid Grid.Row="1">
+        <Button x:Name="OK_Button" Content="OK" HorizontalAlignment="Center" Margin="5,5,5,5" VerticalAlignment="Bottom" Width="40"/>
+    </Grid>
     </Grid>
 
 </Window>

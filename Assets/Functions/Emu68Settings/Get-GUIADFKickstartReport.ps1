@@ -67,6 +67,13 @@ function Get-GUIADFKickstartReport {
     }
     
     
+    # Below this size the content scrolls instead of being cut off or overlapping (40 for the text above the grid, 10 below it. The OK button is outside the scroll area)
+    if ($DataGridWidth){
+        $WPF_ADFKickstartReporting_Main.MinWidth = $WPF_ADFKickstartReporting_Datagrid.Width + 20
+    }
+    $WPF_ADFKickstartReporting_Main.MinHeight = $WPF_ADFKickstartReporting_Datagrid.Height + 50
+
+    Set-WindowSizetoScreen -Window $WPF_ADFKickstartReporting # Shrinks the window to fit small screens and keeps it on the screen. The content scrolls.
     $WPF_ADFKickstartReporting.ShowDialog() | out-null
 
 }

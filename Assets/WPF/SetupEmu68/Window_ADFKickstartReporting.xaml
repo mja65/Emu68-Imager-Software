@@ -7,11 +7,23 @@
             mc:Ignorable="d"
                Title="" Height="100" Width="300" HorizontalAlignment="Center" VerticalAlignment="Center" Topmost="True" WindowStartupLocation="CenterOwner">
     <Grid Background="#FFE5E5E5">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="30"/>
+        </Grid.RowDefinitions>
+    <!-- Scroll bars appear when the window is smaller than the layout below (e.g. small screens or high display scaling) -->
+    <ScrollViewer x:Name="MainScroller" Grid.Row="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+    <Grid x:Name="Main" Background="#FFE5E5E5">
         <DataGrid Name="Datagrid" IsReadOnly="True"  HorizontalAlignment="Center" Margin="5,40,0,0" Height="200" VerticalAlignment="Top" HorizontalScrollBarVisibility="Auto" GridLinesVisibility="None" HorizontalGridLinesBrush="#FF505050" VerticalGridLinesBrush="#FF505050" AlternatingRowBackground="LightGray">
 
         </DataGrid>
-        <Button x:Name="OK_Button" Content="OK" HorizontalAlignment="Center" Margin="5,5,5,5" VerticalAlignment="Bottom" Width="40"/>
         <TextBox x:Name="TextBox" HorizontalAlignment="Center"  Margin="7,0,0,0" TextWrapping="Wrap" Text="TextBox" VerticalAlignment="Top" BorderBrush="Transparent" Background="Transparent" IsReadOnly="True" IsUndoEnabled="False" IsTabStop="False" IsHitTestVisible="False" Focusable="False"/>
+    </Grid>
+    </ScrollViewer>
+    <!-- Buttons are outside the scroll area so they are always visible -->
+    <Grid Grid.Row="1">
+        <Button x:Name="OK_Button" Content="OK" HorizontalAlignment="Center" Margin="5,5,5,5" VerticalAlignment="Bottom" Width="40"/>
+    </Grid>
     </Grid>
 
 </Window>

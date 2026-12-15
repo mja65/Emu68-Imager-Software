@@ -156,6 +156,8 @@ If ($Script:GUICurrentStatus.OperationMode -eq "Simple"){
  
 update-ui -MainWindowButtons -Emu68Settings
 
+Set-WindowSizetoScreen -Window $WPF_MainWindow # Shrinks the window to fit small screens. The content scrolls.
+
 $WPF_MainWindow.ShowDialog() | out-null
 # # $WPF_MainWindow.Close()
 

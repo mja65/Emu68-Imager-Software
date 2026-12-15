@@ -19,6 +19,7 @@ function Show-Disclaimer {
     }
 
 
+    Set-WindowSizetoScreen -Window $WPF_Disclaimer # Shrinks the window to fit small screens. The content scrolls.
     $null = $WPF_Disclaimer.ShowDialog()
 
     if (-not ($Script:GUICurrentStatus.OperationMode)){

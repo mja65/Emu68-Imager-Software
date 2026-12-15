@@ -35,6 +35,7 @@ function Confirm-Prerequisites {
         elseif ($isAdministrator  -eq $false)  {
             $WPF_PreRequisiteCheck_TextBox_Message.Text = 'You must run the tool in Administrator Mode!'
         }
+        Set-WindowSizetoScreen -Window $WPF_FailedPrerequisite # Shrinks the window to fit small screens. The content scrolls.
         $null = $WPF_FailedPrerequisite.ShowDialog()
         exit
     }
@@ -50,6 +51,7 @@ function Confirm-Prerequisites {
       if ($IsInternetAccessible -eq $false){
           $WPF_FailedPrerequisite = Get-XAML -WPFPrefix 'WPF_PreRequisiteCheck_' -XMLFile '.\Assets\WPF\Window_FailedPrerequisite.xaml' -ActionsPath '.\Assets\UIActions\PreRequisiteCheck\' -AddWPFVariables
           $WPF_PreRequisiteCheck_TextBox_Message.Text = 'You do not have access to the servers needed to set up the Image! Check internet connectivity and/or your computer security settings!'
+          Set-WindowSizetoScreen -Window $WPF_FailedPrerequisite # Shrinks the window to fit small screens. The content scrolls.
           $null = $WPF_FailedPrerequisite.ShowDialog()
           exit        
       }  
