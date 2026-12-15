@@ -73,6 +73,7 @@ function Get-GUIADFKickstartReport {
     }
     $WPF_ADFKickstartReporting_Main.MinHeight = $WPF_ADFKickstartReporting_Datagrid.Height + 50
 
+    Set-WindowSizetoScreen -Window $WPF_ADFKickstartReporting # Shrinks the window to fit small screens and keeps it on the screen. The content scrolls.
     $WPF_ADFKickstartReporting.ShowDialog() | out-null
 
 }

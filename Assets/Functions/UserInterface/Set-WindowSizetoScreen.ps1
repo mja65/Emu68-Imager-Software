@@ -13,4 +13,21 @@ function Set-WindowSizetoScreen {
         $Window.Left = $WorkArea.Left + (($WorkArea.Width - $Window.Width) / 2)
         $Window.Top = $WorkArea.Top + (($WorkArea.Height - $Window.Height) / 2)
     }
+
+    # Some windows open at a fixed position, or where Windows chooses. Once the window is placed, if part of it is off the screen, move it back on.
+    $Window.Add_Loaded({
+        $WorkArea = [System.Windows.SystemParameters]::WorkArea
+        if ($this.Left + $this.ActualWidth -gt $WorkArea.Right){
+            $this.Left = $WorkArea.Right - $this.ActualWidth
+        }
+        if ($this.Top + $this.ActualHeight -gt $WorkArea.Bottom){
+            $this.Top = $WorkArea.Bottom - $this.ActualHeight
+        }
+        if ($this.Left -lt $WorkArea.Left){
+            $this.Left = $WorkArea.Left
+        }
+        if ($this.Top -lt $WorkArea.Top){
+            $this.Top = $WorkArea.Top
+        }
+    })
 }
