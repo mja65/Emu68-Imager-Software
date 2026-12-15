@@ -19,7 +19,7 @@ function Show-DecisionBox {
     $label = New-Object System.Windows.Forms.Label
     $label.Text = $Msg_Body
     $label.Location = New-Object System.Drawing.Point(20, 20)
-    $label.Size = New-Object System.Drawing.Size(300, 80)
+    $label.Size = New-Object System.Drawing.Size(300, 90)
     $form.Controls.Add($label)
     
     # --- Buttons ---
@@ -40,6 +40,10 @@ function Show-DecisionBox {
     $btnNever.Location = New-Object System.Drawing.Point(200, 120)
     $btnNever.DialogResult = [System.Windows.Forms.DialogResult]::Ignore
     $form.Controls.Add($btnNever)
+    
+    # Sizes above are for 100% display scaling. Scale the form and its controls to the current Windows display scaling.
+    $form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96)
+    $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi
     
     # Show and capture
     $result = $form.ShowDialog()
