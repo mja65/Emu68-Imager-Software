@@ -4,8 +4,9 @@ function Get-MouseCoordinatesRelativetoWindow {
 
     )
 
-    $MicrosoftWindowThicknessHorizontal = 8
-    $MicrosoftWindowTitle = 31
+    # Mouse position is taken from WPF, relative to the main window's root grid ($WPF_Window_Main), in WPF units.
+    # This is correct at any display scaling, window size, border style or scroll position.
+    # Get-AllGUIPartitionBoundaries measures the partitions relative to the same element.
 
     $GUICoordinates = [PSCustomObject]@{
         MousePositionX = $null
@@ -15,10 +16,12 @@ function Get-MouseCoordinatesRelativetoWindow {
         MouseButtons = $null
     }
 
-    $GUICoordinates.MousePositionX =  (([System.Windows.Forms.Cursor]::position).x)
-    $GUICoordinates.MousePositionY =  (([System.Windows.Forms.Cursor]::position).y)
-    $GUICoordinates.MousePositionRelativetoWindowX =  $GUICoordinates.MousePositionX - $WPF_MainWindow.Left - $MicrosoftWindowThicknessHorizontal 
-    $GUICoordinates.MousePositionRelativetoWindowY =  $GUICoordinates.MousePositionY - $WPF_MainWindow.Top - $MicrosoftWindowTitle 
+    $MousePosition = [System.Windows.Input.Mouse]::GetPosition($WPF_Window_Main)
+
+    $GUICoordinates.MousePositionX =  $MousePosition.X # Kept for compatibility (only used in a commented out debug line)
+    $GUICoordinates.MousePositionY =  $MousePosition.Y
+    $GUICoordinates.MousePositionRelativetoWindowX =  $MousePosition.X
+    $GUICoordinates.MousePositionRelativetoWindowY =  $MousePosition.Y
     $GUICoordinates.MouseButtons = ([System.Windows.Forms.UserControl]::MouseButtons)
     return $GUICoordinates
 }

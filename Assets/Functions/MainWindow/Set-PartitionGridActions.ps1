@@ -11,6 +11,14 @@ function Set-PartitionGridActions {
         }
     })
     
+    $WPF_MainWindow.Add_SizeChanged({
+        # Partition positions relative to the window move when the layout moves, so refresh them
+        if ($Script:GUICurrentStatus.CurrentWindow -eq 'DiskPartition'){
+            $Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries = @(Get-AllGUIPartitionBoundaries -GPTMBR)
+            $Script:GUICurrentStatus.AmigaPartitionsandBoundaries = @(Get-AllGUIPartitionBoundaries -Amiga)
+        }
+    })
+    
     $WPF_Window_Main.Add_MouseLeave({
         $WPF_Partition.Cursor = ''
         $Script:GUICurrentStatus.PartitionHoveredOver = $null
