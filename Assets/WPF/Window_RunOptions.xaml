@@ -6,15 +6,8 @@
         mc:Ignorable="d"
         Title="Run Options" Height="700" Width="1000" Left="130" HorizontalAlignment="Center" VerticalAlignment="Center" Topmost="True" WindowStartupLocation="CenterScreen" ResizeMode="NoResize">
 
-    <Grid Background="#FFE5E5E5">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="60"/>
-        </Grid.RowDefinitions>
-    <!-- Scroll bars appear when the window is smaller than the layout below (e.g. small screens or high display scaling) -->
-    <ScrollViewer x:Name="MainScroller" Grid.Row="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
-    <Grid x:Name="Main" Background="#FFE5E5E5" MinWidth="960" MinHeight="590">
-        <TextBlock x:Name="RunOptions_Label" Text="Emu60 imager will be run with the following options. If you do not wish to run press the cancel button." TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,50,0,0" Height="35" TextAlignment="Center"/>
+    <Grid x:Name="Main" Background="#FFE5E5E5">
+        <TextBlock x:Name="RunOptions_Label" Text="Emu68 imager will be run with the following options. If you do not wish to run press the cancel button." TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,50,0,0" Height="35" TextAlignment="Center"/>
 
         <DataGrid Name="RunOptions_Datagrid" Height="300" IsReadOnly="True" AutoGenerateColumns="False" CanUserSortColumns="False" HorizontalAlignment="Center" Margin="0,80,0,0" VerticalScrollBarVisibility="Auto" VerticalAlignment="Top" HorizontalScrollBarVisibility="Auto" GridLinesVisibility="None" HorizontalGridLinesBrush="#FF505050" VerticalGridLinesBrush="#FF505050" AlternatingRowBackground="LightGray" RowBackground="White">
 
