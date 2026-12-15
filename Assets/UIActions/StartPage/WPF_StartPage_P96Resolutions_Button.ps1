@@ -61,6 +61,7 @@ $WPF_StartPage_P96Resolutions_Button.Add_Click({
     $WPF_P96Resolutions_AvailableResolutionsList.ItemsSource = $AvailableResolutions
     $WPF_P96Resolutions_IncludedResolutionsList.ItemsSource = $TargetResolutions
 
+    Set-WindowSizetoScreen -Window $WPF_P96ResolutionsWindow # Shrinks the window to fit small screens. The content scrolls.
     $WPF_P96ResolutionsWindow.ShowDialog() | out-null
      
 

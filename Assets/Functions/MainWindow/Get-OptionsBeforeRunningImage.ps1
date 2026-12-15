@@ -189,6 +189,8 @@ function Get-OptionsBeforeRunningImage {
     
     $WPF_RunWindow_RunOptions_Datagrid.ItemsSource = $Script:GUICurrentStatus.RunOptionstoReport.DefaultView
     
+     Set-WindowSizetoScreen -Window $WPF_RunWindow # Shrinks the window to fit small screens. The content scrolls.
+
      $WPF_RunWindow.ShowDialog() | out-null
     
 #$WPF_RunWindow.Width

@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:WpfApp27"
         mc:Ignorable="d"
-   Title="Emu68 Imager" Height="720" Width="1300" Left="130" HorizontalAlignment="Center" VerticalAlignment="Center" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+   Title="Emu68 Imager" Height="720" Width="1300" Left="130" HorizontalAlignment="Center" VerticalAlignment="Center" WindowStartupLocation="CenterOwner" ResizeMode="CanResize" MinWidth="640" MinHeight="400">
     <Window.Resources>
 
         <BorderGapMaskConverter x:Key="BorderGapMaskConverter"/>
@@ -72,7 +72,9 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <Grid x:Name ="Main" Background="#FFE5E5E5">
+    <!-- Scroll bars appear when the window is smaller than the layout below (e.g. small screens or high display scaling) -->
+    <ScrollViewer x:Name="MainScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Focusable="False">
+    <Grid x:Name ="Main" Background="#FFE5E5E5" MinWidth="1280" MinHeight="680">
         <TextBox x:Name="Screen_Label" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Visible" TextWrapping="Wrap" Text="Tabs for Selection" Width="90" BorderBrush="Transparent" Background="Transparent" IsReadOnly="True" IsUndoEnabled="False" IsTabStop="False" IsHitTestVisible="False" Focusable="False" HorizontalContentAlignment="Center" Margin="7,100,0,0" Height="40" FontWeight="Bold" FontSize="14"/>
         <Button x:Name="Button_StartPage" Content="Start" HorizontalAlignment="Left" Margin="10,150,0,0" VerticalAlignment="Top" Height="30" Width="90"/>
         <Button x:Name="Button_SetupDisk" Content="Set up Disk" HorizontalAlignment="Left" Margin="10,190,0,0" VerticalAlignment="Top" Height="30" Width="90"/>
@@ -86,5 +88,6 @@
        
         <!-- Other Grids go here - FINISH-->
     </Grid>
+    </ScrollViewer>
 
 </Window>
