@@ -21,6 +21,13 @@ function Get-AllGUIPartitionBoundaries {
             $TopMarginWindow = $GPTMBRTopMargin 
             $RightMarginWindow = $GPTMBRLeftMargin + $_.Value.Margin.Left + (Get-GUIPartitionWidth -Partition $_.Value)
             $BottomMarginWindow = $GPTMBRTopMargin  + $_.Value.ActualHeight
+            $Origin = Get-GUIPartitionOriginInWindow -Element $_.Value # Actual position from WPF. Already includes the partition's Margin.Left. Falls back to the values above if not laid out.
+            if ($null -ne $Origin){
+                $LeftMarginWindow = $Origin.X
+                $TopMarginWindow = $Origin.Y
+                $RightMarginWindow = $Origin.X + (Get-GUIPartitionWidth -Partition $_.Value)
+                $BottomMarginWindow = $Origin.Y + $_.Value.ActualHeight
+            }
      
             $AllPartitionBoundaries_MBR.add([PSCustomObject]@{
                 PartitionName = $_.Name
@@ -107,6 +114,13 @@ function Get-AllGUIPartitionBoundaries {
             $TopMarginWindow = $AmigaTopMargin 
             $RightMarginWindow = $AmigaLeftMargin + $_.Value.Margin.Left + (Get-GUIPartitionWidth -Partition $_.Value)
             $BottomMarginWindow = $AmigaTopMargin  + $_.Value.ActualHeight
+            $Origin = Get-GUIPartitionOriginInWindow -Element $_.Value # Actual position from WPF. Already includes the partition's Margin.Left. Falls back to the values above if not laid out.
+            if ($null -ne $Origin){
+                $LeftMarginWindow = $Origin.X
+                $TopMarginWindow = $Origin.Y
+                $RightMarginWindow = $Origin.X + (Get-GUIPartitionWidth -Partition $_.Value)
+                $BottomMarginWindow = $Origin.Y + $_.Value.ActualHeight
+            }
             $AmigaDiskName = ($_.Name.Substring(0,($_.Name.IndexOf('_AmigaDisk_')+10)))
             $AllPartitionBoundaries_Amiga_Preliminary.add([PSCustomObject]@{
                 PartitionName = $_.Name
