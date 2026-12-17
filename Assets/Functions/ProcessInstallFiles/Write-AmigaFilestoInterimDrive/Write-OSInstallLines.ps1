@@ -127,7 +127,7 @@ function Write-OSInstallLines {
                     ScriptSource = $Line.DestinationPath
                     DestinationPath = $DestinationPath 
                     Bytes = $UncompressedFileBytes
-                    Text =  [System.Text.Encoding]::UTF8.GetString($UncompressedFileBytes) 
+                    Text =  [System.Text.Encoding]::GetEncoding('iso-8859-1').GetString($UncompressedFileBytes) 
                 })
             } 
             elseif ($line.DefaultIcons -eq $true){
@@ -187,7 +187,7 @@ function Write-OSInstallLines {
                         ScriptSource = $Line.ScriptSource
                         DestinationPath = $DestinationPath 
                         Bytes = $UncompressedFileBytes
-                        Text =  [System.Text.Encoding]::UTF8.GetString($UncompressedFileBytes)           
+                        Text = [System.Text.Encoding]::GetEncoding('iso-8859-1').GetString($UncompressedFileBytes)           
                     })
                 }
                 else {

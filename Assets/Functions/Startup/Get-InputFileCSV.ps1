@@ -103,8 +103,8 @@ function Get-InputFileCSV {
             if ((-not [string]::IsNullOrWhiteSpace($RowData[$IndexLanguage ])) -and ($RowData[$IndexLanguage] -notin  $Script:GUIActions.Languages)) { continue }
         }
 
-        $RowDatatoUse = $RowData
-
+        $RowDatatoUse = $RowData.Clone()
+        
         If ($CSV -in @("FolderstoAdd","PackagestoInstall","FileContentsModifyPath","InfoFiles")){
             $PackageName = $RowDatatoUse[$IndexPackage]
             If ($PackagePaths.ContainsKey($PackageName)) {

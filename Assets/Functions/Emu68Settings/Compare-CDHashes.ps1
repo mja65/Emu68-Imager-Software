@@ -112,8 +112,8 @@ in your install path for the tool and select this path to scan.
         }
     }
                 
-    $RequiredInstallMedia.where({ (-not $_.SourceLocation -in $MatchedInstallMedia.ADF_Name)}).foreach({
-        $MatchedInstallMedia += [PSCustomObject]@{
+    $RequiredInstallMedia.where({ $_.SourceLocation -notin $MatchedInstallMedia.ADF_Name }).foreach({
+        $MatchedInstallMedia.Add([PSCustomObject]@{
             Hash = '' 
             Path = ''
             ADF_Name = $_.SourceLocation
@@ -121,7 +121,7 @@ in your install path for the tool and select this path to scan.
             InstallMedia = $null
             Source = $null
             IsMatched = $false      
-        }
+        })
     })
     
     return $MatchedInstallMedia

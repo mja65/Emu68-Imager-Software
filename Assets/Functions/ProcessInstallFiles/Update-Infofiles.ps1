@@ -7,7 +7,7 @@
 
    $InfoFilestoAdjustLookup = $Script:GUICurrentStatus.ListofInfoFilestoChange | ForEach-Object {
        [PSCustomObject]@{
-           DestinationPath = Join-PathMulti $Script:Settings.InterimAmigaDrives "System" $_.DestinationPath -UseFullPath -ExtendedPrefix
+           DestinationPath = Join-PathMulti $Script:Settings.InterimAmigaDrives $_.DrivetoInstall $_.DestinationPath -UseFullPath -ExtendedPrefix                             
            UseCustomInstallPath = $_.UseCustomInstallPath
            ModifyInfoFileType = $_.ModifyInfoFileType
            ModifyInfoFileTooltype = $_.ModifyInfoFileTooltype

@@ -90,7 +90,7 @@ function Get-ConfigTXT {
                     }
 
                     elseif ($Script:GUIActions.UnicamScalingType -eq "Integer") {
-                        "dtparam=$($DTParamPrefix)integer"
+                        "dtparam=$($DTParamPrefix)int"
                     }
                     if (([string]::IsNullOrWhiteSpace($Script:GUIActions.UnicamScanLinesNonLaced) -eq $false) -or ([string]::IsNullOrWhiteSpace($Script:GUIActions.UnicamScanLinesLaced) -eq $false)) {
                         "dtparam=$($DTParamPrefix)sc=$($Script:GUIActions.UnicamScanLinesNonLaced)"

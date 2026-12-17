@@ -13,7 +13,7 @@
         })    
         
         $IconCleanScript += "c:iconpos >NIL: Sys:WBStartup/Disabled.info XPOS=13 YPOS=222 DWIDTH=244 DHEIGHT=235"
-        $IconCleanScript += "C:iconclean SYS:WBSstartup/Disabled -r sort name CENTRE QUIET"
+        $IconCleanScript += "C:iconclean SYS:WBStartup/Disabled -r sort name CENTRE QUIET"
         $IconCleanScript += "c:iconpos >NIL: Sys:WBStartup.info XPOS=13 YPOS=222 DWIDTH=244 DHEIGHT=235"
         Export-TextFile -Amiga -ExportFile $DestinationPath -DatatoExport $IconCleanScript -AddLineFeeds  
 

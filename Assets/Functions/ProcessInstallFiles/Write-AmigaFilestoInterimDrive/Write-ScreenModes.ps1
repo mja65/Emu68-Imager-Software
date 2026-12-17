@@ -50,7 +50,7 @@ function Write-ScreenModes {
         $Height = [int]$ScreenModeDetailsRTG.Height
         foreach ($Resolution in $P96Settings.Resolutions){
             if ($Resolution.Width -eq $Width -and $Resolution.Height -eq $height){
-                $ModeIDRTG = "0x{0:X}" -f ([uint32]$Resolution.DisplayIDHex + 3)
+                $ModeIDRTG = "0x{0:X}" -f ([uint32]$Resolution.DisplayIDHex + 0x303)
                 break
             }
         }
