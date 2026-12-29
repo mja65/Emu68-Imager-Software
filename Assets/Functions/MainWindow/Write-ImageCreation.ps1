@@ -16,7 +16,7 @@ function Write-ImageCreation {
    }
    
    If ($Script:GUIActions.InstallOSFiles -eq $false){
-      $Script:Settings.TotalNumberofTasks -= 6
+      $Script:Settings.TotalNumberofTasks -= 5
    }
     
    $Script:Settings.CurrentTaskNumber = 1
@@ -145,14 +145,14 @@ function Write-ImageCreation {
    
       Write-TaskCompleteMessage
          
-      $Script:Settings.CurrentTaskName = "Copying Kickstart ROMS to FAT32 Interim Drive and Devs/Kickstarts"
-      Write-StartTaskMessage
-      
-      Write-KickstartRoms 
-   
-      Write-TaskCompleteMessage
-
    }
+
+   $Script:Settings.CurrentTaskName = "Copying Kickstart ROMS to FAT32 Interim Drive and Devs/Kickstarts"
+   Write-StartTaskMessage
+   
+   Write-KickstartRoms 
+
+   Write-TaskCompleteMessage
    
    $Script:Settings.CurrentTaskName = "Preparing  commands for setting up image or disk"
    Write-StartTaskMessage
