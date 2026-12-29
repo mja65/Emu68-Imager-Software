@@ -91,7 +91,7 @@ function Get-SettingsDataforSave {
     $AmigaDisks = Get-Variable -name '*_AmigaDisk'
     if ($AmigaDisks){
         $AmigaDisks | ForEach-Object{
-            $Output += "RDBDetails;$($_.PartitionName);$($_.Partition.DiskType);$($_.Partition.DiskSizeBytes);$($_.Partition.CanAddPartition);$($_.Partition.RDBOverheadBytes);$($_.Partition.NextPartitionNumber);$($_.Partition.ID76PartitionParent)"
+            $Output += "RDBDetails;$($_.Name);$($_.Value.DiskType);$($_.Value.DiskSizeBytes);$($_.Value.CanAddPartition);$($_.Value.RDBOverheadBytes);$($_.Value.NextPartitionNumber);$($_.Value.ID76PartitionParent)"
         }
     }
     else {

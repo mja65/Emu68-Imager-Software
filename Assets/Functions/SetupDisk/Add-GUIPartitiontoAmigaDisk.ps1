@@ -54,6 +54,11 @@ function Add-GUIPartitiontoAmigaDisk {
 
     if ($LoadSettings){
         $NewPartitionName = $NewPartitionNameFromSettings
+        # Settings files from before this was saved don't have the next number, so make sure it is past this partition's
+        $PartitionNumber = [int]($NewPartitionName -split '_')[-1]
+        if ((Get-Variable -Name $AmigaDiskName).Value.NextPartitionNumber -le $PartitionNumber){
+            (Get-Variable -Name $AmigaDiskName).Value.NextPartitionNumber = $PartitionNumber + 1
+        }
     }
     else {
         $PartitionNumber = (Get-Variable -Name $AmigaDiskName).Value.NextPartitionNumber
