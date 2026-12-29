@@ -182,7 +182,7 @@ function Write-PackageInstallLines {
                 }
                 elseif ($FileExtension  -eq ".html") {
                     $DocumentationContent = ([System.Text.Encoding]::UTF8.GetString($UncompressedFileBytes)).split("`n")  
-                    $RevisedDocumentationContent = Update-Emu68ImagerDocumentation -Emu68ImagerDocumentationContent $DocumentationContent
+                    $RevisedDocumentationContent = Update-Emu68ImagerDocumentation -Emu68ImagerDocumentationContent $DocumentationContent -Emu68ImagerDocumentationPath $line.DestinationPath
                     Export-TextFile -PC -DatatoExport $RevisedDocumentationContent -ExportFile $($line.DestinationPath) -AddLineFeeds
                 }
                 else {
