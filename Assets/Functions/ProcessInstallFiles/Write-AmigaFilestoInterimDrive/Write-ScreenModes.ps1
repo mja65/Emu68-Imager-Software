@@ -62,7 +62,7 @@ function Write-ScreenModes {
         $ModeIDNativeDefault = "0x{0:X}" -f ($ScreenModeDetailsNativeDefault.ModeID.replace('$',''))
         
         $ScreenModePrefsBytesRTG = Get-ScreenModePrefs -DisplayID $ModeIDRTG -Width $Width -Height $Height -Depth $Script:GUIActions.ScreenModeWBColourDepth 
-        $ScreenModePrefsBytesNativeDefault = Get-ScreenModePrefs -DisplayID $ModeIDNativeDefault -Width $ScreenModeNativeDefault.Width -Height $ScreenModeNativeDefault.Height -Depth $ScreenModeNativeDefault.Depth     
+        $ScreenModePrefsBytesNativeDefault = Get-ScreenModePrefs -DisplayID $ModeIDNativeDefault -Width $ScreenModeDetailsNativeDefault.Width -Height $ScreenModeDetailsNativeDefault.Height -Depth $ScreenModeDetailsNativeDefault.DefaultDepth     
         $ScreenModePrefsBytesUAE = Get-ScreenModePrefs -DisplayID $ModeIDUAE -Width $Width -Height $Height -Depth $Script:GUIActions.ScreenModeWBColourDepth 
         Copy-BytestoFile -Bytes $ScreenModePrefsBytesRTG -DestinationPath $ScreenModePrefsFileUser
         Copy-BytestoFile -Bytes $ScreenModePrefsBytesUAE -DestinationPath $ScreenModePrefsFileUAE
