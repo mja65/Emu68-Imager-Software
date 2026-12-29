@@ -51,6 +51,7 @@ function Get-InputFileCSV {
     $IndexDrivetoInstall = $HeaderArr.IndexOf("DrivetoInstall")
     $IndexLocationtoInstall = $HeaderArr.IndexOf("LocationtoInstall")
     $IndexDestinationPath = $HeaderArr.IndexOf("DestinationPath")
+    $IndexPathtoCheck = if ($CSV -eq "FolderstoAdd") { $IndexLocationtoInstall } else { $IndexDestinationPath } # FolderstoAdd has no DestinationPath
     $IndexRevisedPath = $HeaderArr.IndexOf("RevisedPath")
     $IndexRevisedDrive = $HeaderArr.IndexOf("RevisedDrive")
     $IndexPackage = $HeaderArr.IndexOf("PackageName")
@@ -115,11 +116,11 @@ function Get-InputFileCSV {
                 }
                 else {
                     #Write-host "$($RevisedPackagePaths.PackageDefaultPath) $($RowDatatoUse[$IndexDestinationPath])"
-                    if  (($RowDatatoUse[$IndexDestinationPath]).IndexOf($RevisedPackagePaths.PackageDefaultPath) -ge 0) {
+                    if  (($RowDatatoUse[$IndexPathtoCheck]).IndexOf($RevisedPackagePaths.PackageDefaultPath) -ge 0) {
                         #Write-Host "Wibble"
                         if ($RevisedPackagePaths.PackageUserPath -ne $RevisedPackagePaths.PackageDefaultPath){
                             If ($CSV -eq "FolderstoAdd"){
-                                $RowDatatoUse[$IndexLocationtoInstall] = ($RowDatatoUse[$IndexDestinationPath]).replace($RevisedPackagePaths.PackageDefaultPath,$RevisedPackagePaths.PackageUserPath)
+                                $RowDatatoUse[$IndexLocationtoInstall] = ($RowDatatoUse[$IndexLocationtoInstall]).replace($RevisedPackagePaths.PackageDefaultPath,$RevisedPackagePaths.PackageUserPath)
                             }
                             elseif ($CSV -eq "PackagestoInstall"){
                                 $RowDatatoUse[$IndexDestinationPath] = ($RowDatatoUse[$IndexDestinationPath]).replace($RevisedPackagePaths.PackageDefaultPath,$RevisedPackagePaths.PackageUserPath)
