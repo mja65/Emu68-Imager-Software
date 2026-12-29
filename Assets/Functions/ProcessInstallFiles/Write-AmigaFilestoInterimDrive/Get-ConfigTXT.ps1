@@ -60,10 +60,9 @@ function Get-ConfigTXT {
                 "dtoverlay=sdhc"
                 ""
                 "dtparam=unit0=rw"
-                if ($Script:GUIActions.DMAEnabled -eq $true) { "dtparam=dma" }
-                if ($Script:GUIActions.IRQEnabled -eq $true) { "dtparam=irq" }  
+                # The sdhc overlay has no dma or irq parameters (emmc has)
                 if ($Script:GUIActions.SDLowSpeed -eq $true) { "dtparam=low_speed" } 
-                if ([string]::IsNullOrWhiteSpace($Script:GUIActions.SDOverClockSpeed) -eq $false) { "dtparam=Speed=$($Script:GUIActions.SDOverClockSpeed)" }
+                if ([string]::IsNullOrWhiteSpace($Script:GUIActions.SDOverClockSpeed) -eq $false) { "dtparam=clock=$($Script:GUIActions.SDOverClockSpeed)" }
                 break
             }
             "[DTOVERLAY_EMMC]" {
@@ -73,7 +72,7 @@ function Get-ConfigTXT {
                 if ($Script:GUIActions.DMAEnabled -eq $true) { "dtparam=dma" }
                 if ($Script:GUIActions.IRQEnabled -eq $true) { "dtparam=irq" }  
                 if ($Script:GUIActions.SDLowSpeed -eq $true) { "dtparam=low_speed" } 
-                if ([string]::IsNullOrWhiteSpace($Script:GUIActions.SDOverClockSpeed) -eq $false) { "dtparam=Speed=$($Script:GUIActions.SDOverClockSpeed)" }
+                if ([string]::IsNullOrWhiteSpace($Script:GUIActions.SDOverClockSpeed) -eq $false) { "dtparam=clock=$($Script:GUIActions.SDOverClockSpeed)" }
                 break
             }
             "[DTOVERLAY_UNICAM]" {
