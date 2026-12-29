@@ -31,8 +31,8 @@ function Get-SettingsDataforSave {
     $Output += "Setting;AHIVersion;$($Script:GUIActions.AHIVersion)"
     $Output += "Setting;MUIVersion;$($Script:GUIActions.MUIVersion)" 
     $Output += "Setting;CreateCustomKickstart;$($Script:GUIActions.CreateCustomKickstart )"
-    $Output += "Setting;SSID;$($Script:GUIActions.SSID)"
-    $Output += "Setting;WifiPassword;$($Script:GUIActions.WifiPassword)"
+    $Output += 'Setting;SSID;"{0}"' -f "$($Script:GUIActions.SSID)".Replace('"','""')
+    $Output += 'Setting;WifiPassword;"{0}"' -f "$($Script:GUIActions.WifiPassword)".Replace('"','""')
     $Output += "Setting;DiskType;$($Script:GUIActions.DiskType)"
     $Output += "Setting;OutputPath;$($Script:GUIActions.OutputPath)"
     $Output += "Setting;OutputType;$($Script:GUIActions.OutputType)"

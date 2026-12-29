@@ -305,7 +305,7 @@ function Read-SettingsFile {
             $FoundKickstarttoUse += ConvertFrom-Csv -InputObject $_.replace('FoundKickstarttoUseDetails;','')  -Delimiter ';' -Header $FoundKickstarttoUseHeader
         }
         elseif ($_.split(';')[0] -eq 'LanguagesDetails') {
-            $FoundLanguages = $_.replace('LanguagesDetails;','').split(';')
+            $FoundLanguages = @($_.split(';') | Select-Object -Skip 1)
         }
     }
 
