@@ -16,8 +16,15 @@ function Write-UpdatedAmigaScripts {
         $KeytoCheck = "$($line.ModifyScript);$($line.ModifyScriptAction);$($line.ScriptEditStartPoint);$($line.ScriptEditEndPoint)"
         if (-not ($CurrentScriptKey -eq $KeytoCheck)){
             If ($ScriptChange){
-                If ($line.ScriptArexxFlag -ne $true -and $line.ModifyScriptAction -ne "Remove"){
-                    $ScriptChange.Text.Add(";Adding Lines from Emu68 Imager v$([string]$Script:Settings.Version) - END")
+                If ($ScriptChange.ModifyScriptAction -ne "Remove"){
+                    if ($ScriptChange.ScriptArexxFlag -eq $true){
+                        $ScriptChange.Text.Add("/*")
+                        $ScriptChange.Text.Add("Lines added by Emu68 Imager v$([string]$Script:Settings.Version) - END")
+                        $ScriptChange.Text.Add("*/")
+                    }
+                    else {
+                        $ScriptChange.Text.Add(";Lines added by Emu68 Imager v$([string]$Script:Settings.Version) - END")
+                    }
                 }                                    
                 $ListofScriptstoChange_Summarised.Add($ScriptChange)
             }
@@ -26,6 +33,7 @@ function Write-UpdatedAmigaScripts {
                 ModifyScriptAction = $line.ModifyScriptAction
                 ScriptEditStartPoint = $line.ScriptEditStartPoint 
                 ScriptEditEndPoint = $line.ScriptEditEndPoint
+                ScriptArexxFlag = $line.ScriptArexxFlag
                 Text = [System.Collections.Generic.List[string]]::New()                   
             }
             If ($line.ModifyScriptAction -ne "Remove"){
@@ -50,13 +58,13 @@ function Write-UpdatedAmigaScripts {
 
     If ($ScriptChange){
         If ($ScriptChange.ModifyScriptAction -ne "Remove"){
-            if ($line.ScriptArexxFlag -eq $true){
+            if ($ScriptChange.ScriptArexxFlag -eq $true){
                     $ScriptChange.Text.Add("/*")
                     $ScriptChange.Text.Add("Lines added by Emu68 Imager v$([string]$Script:Settings.Version) - END")                        
                     $ScriptChange.Text.Add("*/")                             
             }
             else {
-                $ScriptChange.Text.Add("';Lines added by Emu68 Imager v$([string]$Script:Settings.Version) - END")
+                $ScriptChange.Text.Add(";Lines added by Emu68 Imager v$([string]$Script:Settings.Version) - END")
             }
         }
         $ListofScriptstoChange_Summarised.Add($ScriptChange)
