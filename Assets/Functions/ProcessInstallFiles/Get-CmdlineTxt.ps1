@@ -36,7 +36,7 @@ function Get-CmdlineTXT {
                     $CmdLinetoAdd = "$CmdLinetoAdd unicam.integer"
     
                 }
-                if (($Script:GUIActions.UnicamScanLinesNonLaced) -or ($Script:GUIActions.UnicamScanLinesLaced)){
+                if ((-not [string]::IsNullOrWhiteSpace($Script:GUIActions.UnicamScanLinesNonLaced)) -or (-not [string]::IsNullOrWhiteSpace($Script:GUIActions.UnicamScanLinesLaced))){
                     $CmdLinetoAdd = "$CmdLinetoAdd scanline=$($Script:GUIActions.UnicamScanLinesNonLaced),$($Script:GUIActions.UnicamScanLinesLaced)"
                 }
             }
