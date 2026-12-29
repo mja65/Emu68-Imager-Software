@@ -15,7 +15,7 @@ $WPF_DP_Button_ImportFiles.add_click({
                 Show-WarningorError -Msg_Header 'Imported Partition Selected' -Msg_Body 'Cannot transfer files to the this partition!' -BoxTypeError -ButtonType_OK
             }
             else {
-                $PathtoPopulate = Get-FolderPath -Message 'Select path to files to import' -InitialDirectory ([System.IO.Path]::GetFullPath($Script:Settings.DefaultInstallMediaLocation)) 
+                $PathtoPopulate = Get-FolderPath -Message 'Select path to files to import' -InitialDirectory ([System.IO.Path]::GetFullPath($Script:Settings.DefaultImportLocation)) 
                 if ($PathtoPopulate){
                     $SpaceofFolderBytes = (Get-ChildItem -Path $PathtoPopulate -recurse | Measure-Object -Property Length -Sum).Sum
                     if ($SpaceofFolderBytes -gt $PartitionSizeByes){
