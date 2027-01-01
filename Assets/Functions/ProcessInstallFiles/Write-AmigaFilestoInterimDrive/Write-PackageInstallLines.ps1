@@ -149,10 +149,10 @@ function Write-PackageInstallLines {
             }
             elseif ($line.SourceType -eq "Local - Files - Cmdline.txt") {
                 $CmdlineTxt = ([System.Text.Encoding]::UTF8.GetString($UncompressedFileBytes)).split("`n")  
-                $CmdlineNoBupTest = Get-CmdlineTXT -CmdlineTxt $CmdlineTxt                
+                $CmdlineNoBupTest = Get-CmdlineTXT -CmdlineTxt $CmdlineTxt -NoBuptest
                 if ($Script:GUIActions.EnableBupTest -eq $true) {
-                    $Cmdline = Get-CmdlineTXT -CmdlineTxt $CmdlineTxt -NoBuptest
-                    Export-TextFile -PC -DatatoExport $Cmdline -ExportFile $line.DestinationPath -AddLineFeeds
+                    $CmdlineBupTest = Get-CmdlineTXT -CmdlineTxt $CmdlineTxt
+                    Export-TextFile -PC -DatatoExport $CmdlineBupTest -ExportFile $line.DestinationPath -AddLineFeeds
                     Export-TextFile -PC -DatatoExport $CmdlineNoBupTest -ExportFile "$($line.DestinationPath).bak" -AddLineFeeds
                 }
                 else {
