@@ -14,12 +14,13 @@ function Write-PackageInstallLines {
         $ListofFiles = $null
 
         $SourceLocationExtension = [System.IO.Path]::GetExtension($SourceLocationToProcess)
+        $IsArchive = $SourceLocationExtension -in @(".lha", ".zip", ".lzx")
         $FullPath = $SourceLocationToProcess
         $FiletoReport = Split-Path -Path $FullPath -Leaf
 
         # Test-Path -Path $FullPath 
 
-        If (($SourceType -ne "UserFiles - Local - Files") -and ($SourceLocationExtension -ne ".card")){
+        If (($SourceType -ne "UserFiles - Local - Files") -and $IsArchive){
             if ($SourceLocationExtension -eq ".lha"){
                 $Object = Get-LhaObject -Path $FullPath 
             }
@@ -42,7 +43,7 @@ function Write-PackageInstallLines {
         $PackageLinestoProcess = $Script:GUICurrentStatus.ListofPackageFilestoInstall[$SourceLocationToProcess]
         $ListofFiles = $null
 
-        If (($SourceLocationExtension -eq ".card") -or ($SourceType -eq  "UserFiles - Local - Files")){
+        If ((-not $IsArchive) -or ($SourceType -eq  "UserFiles - Local - Files")){
             $UnwrappedLinestoProcess = foreach ($Line in $PackageLinestoProcess){
                 $SingleLine = $Line.PSObject.Copy()
                 $SingleLine.DestinationPath = Join-PathMulti $Script:Settings.InterimAmigaDrives $Line.DrivetoInstall $line.DestinationPath -UseFullPath -ExtendedPrefix  
@@ -99,7 +100,7 @@ function Write-PackageInstallLines {
                 $SourcePathToUse = Join-PathMulti $FullPath $line.SourcePath
                 $UncompressedFileBytes = [System.IO.File]::ReadAllBytes($SourcePathToUse)
             }
-            elseif ($SourceLocationExtension -eq ".card") {
+            elseif (-not $IsArchive) {
                 $SourcePathToUse = Join-PathMulti $Script:Settings.WebPackagesDownloadLocation $line.SourcePath -UseFullPath -ExtendedPrefix
                 $UncompressedFileBytes = [System.IO.File]::ReadAllBytes($SourcePathToUse)
             }
@@ -168,7 +169,7 @@ function Write-PackageInstallLines {
             elseif ($line.SourceType -eq "UserFiles - Local - Archive") { 
                 Copy-BytestoFile -Bytes $UncompressedFileBytes -DestinationPath $line.DestinationPath
             }            
-            elseif ($SourceLocationExtension -eq ".card"){
+            elseif (-not $IsArchive){
                 Copy-BytestoFile -Bytes $UncompressedFileBytes -DestinationPath $line.DestinationPath
             }
             elseif ($line.SourceType -eq "Local - Files") {
