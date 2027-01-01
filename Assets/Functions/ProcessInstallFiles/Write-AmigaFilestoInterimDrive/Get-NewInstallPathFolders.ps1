@@ -1,7 +1,7 @@
 function Get-NewInstallPathFolders {
     param (
     )
-    $allSubPaths = $Script:GUIActions.AvailablePackages.Where({ $_.PackageDefaultPath -ne $_.PackageUserPath -or $_.PackageUserDrive -ne $_.PackageDefaultDrive }) | ForEach-Object {
+    $allSubPaths = $Script:GUIActions.AvailablePackages.Where({ $_.PackageinScope -and $_.PackageNameUserSelected -and ($_.PackageDefaultPath -ne $_.PackageUserPath -or $_.PackageUserDrive -ne $_.PackageDefaultDrive) }) | ForEach-Object {
         
         $PathtoSplit = $_.PackageUserPath
         $parts = $PathtoSplit -split '[/\\]' | Where-Object { $_ }

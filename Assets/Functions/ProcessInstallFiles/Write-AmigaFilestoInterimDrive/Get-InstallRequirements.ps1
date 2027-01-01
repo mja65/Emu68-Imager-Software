@@ -86,18 +86,18 @@ function Get-InstallRequirements {
 
     if ($Script:GUIActions.InstallOSFiles -eq $true) {
 
-        $Script:GUICurrentStatus.ListofScriptstoChange = (Get-InputFileCSV -CSV "ScriptModify").where({ $ValidPackages[$_.PackageName] }) | Sort-Object -Property InstallOrder
+        $Script:GUICurrentStatus.ListofScriptstoChange = (Get-InputFileCSV -CSV "ScriptModify").where({ $ValidPackages[$_.PackageName].PackageSelected }) | Sort-Object -Property InstallOrder
     
-        $Script:GUICurrentStatus.ListofScriptstoModifyFilePath =  @(Get-InputFileCSV -CSV "FileContentsModifyPath").where({ $ValidPackages[$_.PackageName] })
+        $Script:GUICurrentStatus.ListofScriptstoModifyFilePath =  @(Get-InputFileCSV -CSV "FileContentsModifyPath").where({ $ValidPackages[$_.PackageName].PackageSelected })
       
         $Script:GUICurrentStatus.FolderstoAdd = @(
             (Get-InputFileCSV -CSV "FolderstoAdd").where({ 
-                $ValidPackages[$_.PackageName]
+                $ValidPackages[$_.PackageName].PackageSelected
             })
             Get-NewInstallPathFolders
         ) | Select-Object DrivetoInstall, LocationtoInstall, CreateInfoFile -Unique
     
-        $Script:GUICurrentStatus.ListofInfoFilestoChange = @(Get-InputFileCSV 'InfoFiles').Where({ $ValidPackages[$_.PackageName] })
+        $Script:GUICurrentStatus.ListofInfoFilestoChange = @(Get-InputFileCSV 'InfoFiles').Where({ $ValidPackages[$_.PackageName].PackageSelected })
     
     }
 
