@@ -32,7 +32,7 @@ $WPF_StartPage_Unicam_button.Add_Click({
         $WPF_EditUnicamSettingsWindow_Unicam_C_Parameter_Groupbox.Visibility = "Hidden"
     }
 
-    if (($Script:GUIActions.UnicamScanLinesNonLaced) -or ($Script:GUIActions.UnicamScanLinesLaced)){
+    if ((-not [string]::IsNullOrWhiteSpace($Script:GUIActions.UnicamScanLinesNonLaced)) -or (-not [string]::IsNullOrWhiteSpace($Script:GUIActions.UnicamScanLinesLaced))){
         $WPF_EditUnicamSettingsWindow_Unicam_EnableScanLines_checkBox.IsChecked = 1
         $WPF_EditUnicamSettingsWindow_Unicam_Scanlines_Groupbox.Visibility = "Visible"
         $WPF_EditUnicamSettingsWindow_Scanlines_slider.Value = $Script:GUIActions.UnicamScanLinesNonLaced

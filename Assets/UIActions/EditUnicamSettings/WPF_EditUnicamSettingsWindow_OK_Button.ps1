@@ -22,8 +22,14 @@ $WPF_EditUnicamSettingsWindow_OK_Button.Add_Click({
     #$Script:GUIActions.UnicamSizeY = $WPF_EditUnicamSettingsWindow_Size_Y_Input.Text
     #$Script:GUIActions.UnicamOffsetX = $WPF_EditUnicamSettingsWindow_offset_X_Input.Text
     #$Script:GUIActions.UnicamOffsetY = $WPF_EditUnicamSettingsWindow_offset_Y_Input.Text
-    $Script:GUIActions.UnicamScanLinesNonLaced = $WPF_EditUnicamSettingsWindow_Scanlines_slider.Value
-    $Script:GUIActions.UnicamScanLinesLaced = $WPF_EditUnicamSettingsWindow_ScanlinesInterlaced_slider.Value
+    if ($WPF_EditUnicamSettingsWindow_Unicam_EnableScanLines_checkBox.IsChecked -eq $true){
+        $Script:GUIActions.UnicamScanLinesNonLaced = $WPF_EditUnicamSettingsWindow_Scanlines_slider.Value
+        $Script:GUIActions.UnicamScanLinesLaced = $WPF_EditUnicamSettingsWindow_ScanlinesInterlaced_slider.Value
+    }
+    else {
+        $Script:GUIActions.UnicamScanLinesNonLaced = $null
+        $Script:GUIActions.UnicamScanLinesLaced = $null
+    }
 
     $null = $WPF_EditUnicamSettingsWindow.Close()
     

@@ -28,11 +28,11 @@
         <GroupBox x:Name="Unicam_Scanlines_Groupbox" Visibility="Visible" Header="Scanlines" Margin="0,100,10,0" Height="100" Width="190" HorizontalAlignment="Right" VerticalAlignment="Top"  >
             <Grid>
                 <TextBox x:Name="Scanlines_Label" HorizontalAlignment="Center" Margin="0,0,0,0" TextWrapping="Wrap" Text="Nonlaced" VerticalAlignment="Top" Height="20"  BorderBrush="Transparent" Background="Transparent" IsReadOnly="True" IsUndoEnabled="False" IsTabStop="False" IsHitTestVisible="False" Focusable="False" FontWeight="Bold" FontSize="10" Width="55"/>
-                <Slider x:Name="Scanlines_slider" Margin="10,15,58,0" VerticalAlignment="Top" Maximum="4" SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True"/>
-                <TextBox x:Name="Scanlines_value" HorizontalAlignment="Left" Margin="130,15,0,0" TextWrapping="Wrap" Text="0" VerticalAlignment="Top" Width="15" Height="20" BorderBrush="Transparent" Background="Transparent" IsReadOnly="True" IsUndoEnabled="False" IsTabStop="False" IsHitTestVisible="False" Focusable="False"/>
+                <Slider x:Name="Scanlines_slider" Value="4" Margin="10,15,58,0" VerticalAlignment="Top" Maximum="4" SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True"/>
+                <TextBox x:Name="Scanlines_value" HorizontalAlignment="Left" Margin="130,15,0,0" TextWrapping="Wrap" Text="4" VerticalAlignment="Top" Width="15" Height="20" BorderBrush="Transparent" Background="Transparent" IsReadOnly="True" IsUndoEnabled="False" IsTabStop="False" IsHitTestVisible="False" Focusable="False"/>
                 <TextBox x:Name="ScanlinesInterlaced_Label" HorizontalAlignment="Center" Margin="0,35,0,0" TextWrapping="Wrap" Text="Laced" VerticalAlignment="Top" Height="20"  BorderBrush="Transparent" Background="Transparent" IsReadOnly="True" IsUndoEnabled="False" IsTabStop="False" IsHitTestVisible="False" Focusable="False" FontWeight="Bold" FontSize="10" Width="55"/>
-                <Slider x:Name="ScanlinesInterlaced_slider" HorizontalAlignment="Left" Margin="10,50,0,0" VerticalAlignment="Top" Width="120" Maximum="4" SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True"/>
-                <TextBox x:Name="ScanlinesInterlaced_value" HorizontalAlignment="Left" Margin="130,50,0,0" TextWrapping="Wrap" Text="0" VerticalAlignment="Top" Width="15" Height="20" BorderBrush="Transparent" Background="Transparent" IsReadOnly="True" IsUndoEnabled="False" IsTabStop="False" IsHitTestVisible="False" Focusable="False"/>
+                <Slider x:Name="ScanlinesInterlaced_slider" Value="4" HorizontalAlignment="Left" Margin="10,50,0,0" VerticalAlignment="Top" Width="120" Maximum="4" SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True"/>
+                <TextBox x:Name="ScanlinesInterlaced_value" HorizontalAlignment="Left" Margin="130,50,0,0" TextWrapping="Wrap" Text="4" VerticalAlignment="Top" Width="15" Height="20" BorderBrush="Transparent" Background="Transparent" IsReadOnly="True" IsUndoEnabled="False" IsTabStop="False" IsHitTestVisible="False" Focusable="False"/>
 
             </Grid>
 
