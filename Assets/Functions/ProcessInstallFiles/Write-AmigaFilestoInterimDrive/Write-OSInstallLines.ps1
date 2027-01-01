@@ -77,7 +77,7 @@ function Write-OSInstallLines {
             }
         }
         elseif ($line.InstallMedia -eq "Disk"){
-            $FileData = ($ListofFiles[$line.SourcePath]).Data      
+            $FileData = ($ListofFiles[$line.SourcePath.Replace('/','\')]).Data
             If ($Line.DecompressFile -eq $true){
                 $CompressedFileBytes = $ADFObject.ReadFileContentByPath($FileData.AmigaPath)
                 $UncompressedFileBytes = [PowerShellZip.UnixCompressZ]::Decompress($CompressedFileBytes)
