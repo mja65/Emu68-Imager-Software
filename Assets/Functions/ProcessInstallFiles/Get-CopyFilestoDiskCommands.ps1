@@ -5,25 +5,27 @@ function Get-CopyFilestoDiskCommands {
 
     $CopyFilestoDiskCommands = [System.Collections.Generic.List[PSCustomObject]]::New()
     
-    $FAT32Partitions = (@($Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries)).Partition.where({$_.PartitionSubType -eq 'FAT32' -or $_.PartitionSubType -eq 'System'})
+    $GPTMBRNumber = 0
 
-    $MBRNumber = 1
-
-    $FAT32Partitions.ForEach({
-        $SourcePath = Join-PathMulti $Script:Settings.InterimAmigaDrives $_.VolumeName -UseFullPath
-        $DestinationPath = "$($Script:GUIActions.OutputPath)\MBR\$MBRNumber"
+    # Count every partition, so the number matches the partition on the disk
+    foreach ($Partition in (@($Script:GUICurrentStatus.GPTMBRPartitionsandBoundaries)).Partition){
+        $GPTMBRNumber ++
+        if ($Partition.PartitionSubType -notin @('FAT32','Data','System')){
+            continue
+        }
+        $SourcePath = Join-PathMulti $Script:Settings.InterimAmigaDrives $Partition.VolumeName -UseFullPath
+        $DestinationPath = "$($Script:GUIActions.OutputPath)\$($($Script:GUIActions.Disktype).ToLowerInvariant())\$GPTMBRNumber"
         $HSTDestinationPath = if ($Script:GUIActions.OutputType -eq "Image") { "`"$DestinationPath`"" } else { $DestinationPath }
         #Write-debug "SourcePath is: $SourcePath DestinationPath is: $DestinationPath"
-        Write-InformationMessage -Message "Adding commands for copying file(s) to $($_.VolumeName)"
+        Write-InformationMessage -Message "Adding commands for copying file(s) to $($Partition.VolumeName)"
         $CopyFilestoDiskCommands.Add([PSCustomObject]@{
             Command = "fs copy `"$SourcePath\`*`" $HSTDestinationPath --makedir TRUE --recursive TRUE --uaemetadata UaeFsDb --force TRUE"                
             Sequence = 5
         })        
-        $MBRNumber ++
-    })
+    }
     
     if ($Script:GUIActions.InstallOSFiles -ne $true){
-        return
+        return $CopyFilestoDiskCommands
     }
         
     $Script:GUICurrentStatus.PathstoRDBPartitions.ForEach({

@@ -26,18 +26,31 @@ function Get-DiskStructurestoGPTMBRDiskorImageCommands {
     $PartitionTypeDetails = (Get-InputFileCSV -CSV "PartitionTypes").where({ $Script:GUIActions.DiskType -eq $_.DiskType })
 
     foreach ($GPTMBRPartition in $GPTMBRPartitionstoAddtoDisk) {
-        $PartitionTypetoUse = ($PartitionTypeDetails.where({ $GPTMBRPartition.Partition.PartitionSubType -eq $_.PartitionCodeEmu68Imager })).PartitionCode
+        if ($GPTMBRPartition.Partition.PartitionSubType -eq 'System'){
+            $PartitionTypetoUse = ($PartitionTypeDetails.where({ $_.PartitionType -eq 'Emu68BOOT' })).PartitionCode
+        }
+        else {
+            $PartitionTypetoUse = ($PartitionTypeDetails.where({ $GPTMBRPartition.Partition.PartitionSubType -eq $_.PartitionCodeEmu68Imager })).PartitionCode
+        }
+        # For GPT, HST Imager also needs a partition name to add a partition and a file system to format one
+        $GPTPartitionName = $null
+        $GPTFormatType = $null
+        if ($Script:GUIActions.DiskType -eq 'GPT'){
+            $NametoUse = if ($GPTMBRPartition.Partition.VolumeName) { $GPTMBRPartition.Partition.VolumeName } else { $GPTMBRPartition.Partition.PartitionSubType }
+            $GPTPartitionName = "`"$NametoUse`" "
+            $GPTFormatType = "Fat32 "
+        }
         Write-InformationMessage -Message "Adding command to create $($Script:GUIActions.DiskType) partition #$GPTMBRPartitionCounter of type $PartitionTypetoUse"
 
         $GPTMBRPartitionStartSector = $GPTMBRPartition.Partition.StartingPositionSector + $StartingSector
      
         $DiskStructures.Add([PSCustomObject]@{
-            Command = "$($($Script:GUIActions.Disktype).ToLowerInvariant()) part add $HSTOutputPath $PartitionTypetoUse $([int64]($GPTMBRPartition.Partition.partitionsizebytes)) --start-sector $([int64]$GPTMBRPartitionStartSector)"
+            Command = "$($($Script:GUIActions.Disktype).ToLowerInvariant()) part add $HSTOutputPath $PartitionTypetoUse $GPTPartitionName$([int64]($GPTMBRPartition.Partition.partitionsizebytes)) --start-sector $([int64]$GPTMBRPartitionStartSector)"
         })  
         if ($GPTMBRPartition.Partition.PartitionSubType -in @('FAT32','Data','System') ){
             Write-InformationMessage -Message "Adding command to format partition for partition #$GPTMBRPartitionCounter"
             $DiskStructures.Add([PSCustomObject]@{
-                Command = "$($($Script:GUIActions.Disktype).ToLowerInvariant()) part format $HSTOutputPath $GPTMBRPartitionCounter $($GPTMBRPartition.Partition.VolumeName)"  
+                Command = "$($($Script:GUIActions.Disktype).ToLowerInvariant()) part format $HSTOutputPath $GPTMBRPartitionCounter $GPTFormatType$($GPTMBRPartition.Partition.VolumeName)"  
             })  
         }
         $GPTMBRPartitionCounter ++
