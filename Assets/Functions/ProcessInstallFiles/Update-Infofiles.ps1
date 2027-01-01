@@ -49,10 +49,10 @@
                     $HashTableforOldandNewToolTypes.Add($ModifiedToolType.OldValue,$ModifiedToolType.NewValue) 
                 }
             }
-            Foreach ($IconLine in $icon.ToolTypes) {
-                if ($HashTableforOldandNewToolTypes[$IconLine]){
-                    $IconLine = ($HashTableforOldandNewToolTypes[$IconLine])
-                }                
+            for ($i = 0; $i -lt $icon.ToolTypes.Count; $i++) {
+                if ($HashTableforOldandNewToolTypes[$icon.ToolTypes[$i]]){
+                    $icon.ToolTypes[$i] = $HashTableforOldandNewToolTypes[$icon.ToolTypes[$i]]
+                }
             }
                 
         }
