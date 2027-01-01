@@ -77,6 +77,9 @@ function Confirm-UserFiles {
 
     If ($Picasso96){
         $P96UserFiles = (Get-InputFileCSV "PackagestoInstall").Where({ $_.PackageName -eq "Picasso96 - Full" -and  $_.SourceType -eq "UserFiles - Local - Archive" })
+        if (-not $P96UserFiles){
+            return # No full Picasso96 for this version of Workbench
+        }
     }
 
     $LHAObject = $null
