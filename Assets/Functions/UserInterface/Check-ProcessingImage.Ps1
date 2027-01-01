@@ -10,7 +10,7 @@ function Check-ProcessingImage {
                $null = $Script:GUICurrentStatus.IssuesFoundBeforeProcessing.Rows.Add("Start","No OS selected")
                $Script:GUICurrentStatus.ProcessImageStatus = $false
            }
-           If (-not ($Script:GUIActions.FoundKickstarttoUse)){
+           If (-not ($Script:GUIActions.FoundKickstarttoUse | Where-Object {$_.KickstartVersion})){
                $null = $Script:GUICurrentStatus.IssuesFoundBeforeProcessing.Rows.Add("Start","Kickstart file has not been located")
                $Script:GUICurrentStatus.ProcessImageStatus = $false
            }
